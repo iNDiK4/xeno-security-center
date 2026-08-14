@@ -9,7 +9,7 @@ from app.database import AsyncSessionLocal
 from app.models.user import User, UserSession, ApiToken
 from app.security import digest
 
-PUBLIC_PATHS = {"/api/health", "/api/auth/login"}
+PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/setup/status", "/api/setup/initialize"}
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 ADMIN_PREFIXES = ("/api/users", "/api/credentials", "/api/external-scopes", "/api/ai/configure", "/api/intelligence/bdu", "/api/notifications")
 SELF_SERVICE_PREFIXES = ("/api/auth/logout", "/api/users/me/mfa/", "/api/tokens")

@@ -115,6 +115,10 @@ export const exposureChanges = {
   list: (days=30,severity='') => fetchApi<any>(`/exposure-changes?days=${days}${severity?`&severity=${severity}`:''}&page_size=200`),
   summary: (days=30) => fetchApi<any>(`/exposure-changes/summary?days=${days}`),
 };
+export const setup = {
+  status: () => fetchApi<any>('/setup/status'),
+  initialize: (data:any) => fetchApi<any>('/setup/initialize',{method:'POST',body:data}),
+};
 
 export const notifications = {
   overview: () => fetchApi<any>('/notifications/overview'),
@@ -184,4 +188,4 @@ export const getSchedules = () => fetchApi<any[]>('/schedules');
 export const createSchedule = (data:any) => fetchApi<any>('/schedules',{method:'POST',body:data});
 export const deleteSchedule = (id:string) => fetchApi<any>(`/schedules/${id}`,{method:'DELETE'});
 
-export const api = { ...dashboard, scans, findings, assets, ai, auth, notifications, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };
+export const api = { ...dashboard, scans, findings, assets, ai, auth, setup, notifications, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };
