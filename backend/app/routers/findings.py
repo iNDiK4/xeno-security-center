@@ -1,12 +1,13 @@
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.finding import Finding, SeverityEnum, FindingStatusEnum, FindingHistory
+from app.models.finding import Finding, SeverityEnum, FindingStatusEnum, FindingHistory, FindingComment
+from app.services.remediation import can_transition, TERMINAL
 from pydantic import BaseModel
 from app.schemas.finding import (
     FindingResponse,
@@ -24,6 +25,9 @@ class FindingUpdate(BaseModel):
     accepted_until: datetime | None = None
     accepted_reason: str | None = None
     accepted_by: str | None = None
+
+class CommentCreate(BaseModel):
+    body: str
 
 
 @router.get("", response_model=FindingListResponse)
@@ -62,6 +66,15 @@ async def list_findings(
     return FindingListResponse(items=items, total=total, page=page, page_size=page_size)
 
 
+@router.get("/workflow/summary")
+async def workflow_summary(db: AsyncSession = Depends(get_db)):
+    rows = (await db.execute(select(Finding.status, func.count(Finding.id)).group_by(Finding.status))).all()
+    active = Finding.status.notin_(list(TERMINAL))
+    overdue = await db.scalar(select(func.count(Finding.id)).where(Finding.due_at < datetime.utcnow(), active)) or 0
+    unassigned = await db.scalar(select(func.count(Finding.id)).where(Finding.assignee.is_(None), active)) or 0
+    return {"by_status": {getattr(s, "value", str(s)): count for s, count in rows}, "overdue": overdue, "unassigned": unassigned}
+
+
 @router.get("/{finding_id}", response_model=FindingResponse)
 async def get_finding(finding_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     finding = (await db.execute(select(Finding).where(Finding.id == finding_id))).scalar_one_or_none()
@@ -70,19 +83,46 @@ async def get_finding(finding_id: uuid.UUID, db: AsyncSession = Depends(get_db))
     return finding
 
 @router.patch("/{finding_id}", response_model=FindingResponse)
-async def update_finding(finding_id: uuid.UUID, body: FindingUpdate, db: AsyncSession = Depends(get_db)):
+async def update_finding(finding_id: uuid.UUID, body: FindingUpdate, request: Request, db: AsyncSession = Depends(get_db)):
     finding = (await db.execute(select(Finding).where(Finding.id == finding_id))).scalar_one_or_none()
     if not finding:
         raise HTTPException(status_code=404, detail="Находка не найдена")
-    for field, value in body.model_dump(exclude_unset=True).items():
+    if body.status and not can_transition(finding.status.value, body.status.value):
+        raise HTTPException(status_code=409, detail=f"Недопустимый переход {finding.status.value} → {body.status.value}")
+    actor = request.state.user.username
+    for field, value in body.model_dump(exclude_unset=True, exclude={"accepted_by"}).items():
         setattr(finding, field, value)
-    if body.status == FindingStatusEnum.accepted and not (body.accepted_reason and body.accepted_by and body.accepted_until):
+    if body.status == FindingStatusEnum.accepted and not (body.accepted_reason and body.accepted_until):
         raise HTTPException(status_code=422, detail="Для принятия риска обязательны причина, оператор и срок действия")
+    if body.status == FindingStatusEnum.accepted:
+        finding.accepted_by = actor
+    if body.status in {FindingStatusEnum.resolved, FindingStatusEnum.fixed} and not body.resolution_note:
+        raise HTTPException(status_code=422, detail="Для устранения требуется комментарий о выполненных работах")
     finding.updated_at = datetime.utcnow()
-    db.add(FindingHistory(finding_id=finding.id, event="updated", actor=body.accepted_by or "operator",
-        details=body.model_dump(mode="json", exclude_unset=True)))
+    db.add(FindingHistory(finding_id=finding.id, event="updated", actor=actor,
+        details=body.model_dump(mode="json", exclude_unset=True, exclude={"accepted_by"})))
     await db.commit(); await db.refresh(finding)
     return finding
+
+
+@router.get("/{finding_id}/history")
+async def finding_history(finding_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    history = (await db.scalars(select(FindingHistory).where(FindingHistory.finding_id == finding_id).order_by(FindingHistory.occurred_at.desc()))).all()
+    comments = (await db.scalars(select(FindingComment).where(FindingComment.finding_id == finding_id).order_by(FindingComment.created_at.desc()))).all()
+    return {"events": [{"event": h.event, "actor": h.actor, "details": h.details, "at": h.occurred_at} for h in history], "comments": [{"id": str(c.id), "author": c.author, "body": c.body, "at": c.created_at} for c in comments]}
+
+
+@router.post("/{finding_id}/comments")
+async def add_comment(finding_id: uuid.UUID, payload: CommentCreate, request: Request, db: AsyncSession = Depends(get_db)):
+    if not payload.body.strip() or len(payload.body) > 4000:
+        raise HTTPException(422, "Комментарий должен содержать от 1 до 4000 символов")
+    if not await db.get(Finding, finding_id):
+        raise HTTPException(404, "Находка не найдена")
+    comment = FindingComment(finding_id=finding_id, author=request.state.user.username, body=payload.body.strip())
+    db.add(comment)
+    db.add(FindingHistory(finding_id=finding_id, event="commented", actor=request.state.user.username))
+    await db.commit(); await db.refresh(comment)
+    return {"id": str(comment.id), "author": comment.author, "body": comment.body, "at": comment.created_at}
 
 
 @router.post("/{finding_id}/explain", response_model=AIExplanationResponse)

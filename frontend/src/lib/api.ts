@@ -60,6 +60,10 @@ export const findings = {
   explain: (id: string) => fetchApi<any>(`/findings/${id}/explain`, { method: 'POST' }),
   explainBatch: (ids: string[]) => fetchApi<any>('/findings/explain-batch', { method: 'POST', body: { finding_ids: ids } }),
   stats: () => fetchApi<any>('/findings/stats'),
+  workflowSummary: () => fetchApi<any>('/findings/workflow/summary'),
+  update: (id: string, data: any) => fetchApi<any>(`/findings/${id}`, { method: 'PATCH', body: data }),
+  history: (id: string) => fetchApi<any>(`/findings/${id}/history`),
+  comment: (id: string, body: string) => fetchApi<any>(`/findings/${id}/comments`, { method: 'POST', body: { body } }),
 };
 
 // ── Assets ──

@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.finding import Finding, FindingSource, FindingHistory, FindingStatusEnum
+from app.services.remediation import default_due_at
 
 
 def canonical_key(finding: Finding, target: str = "") -> str:
@@ -50,6 +51,7 @@ async def ingest_finding(db: AsyncSession, finding: Finding, *, scan_id, target:
         finding.fingerprint = key  # compatibility for existing API/filtering
         finding.first_seen = finding.last_seen = now
         finding.priority = priority_for(finding)
+        finding.due_at = finding.due_at or default_due_at(finding.severity.value, now)
         finding.verification_status = "confirmed" if finding.scanner_confidence >= .95 else "likely" if finding.scanner_confidence >= .75 else "unverified"
         db.add(finding); await db.flush(); canonical = finding
 
