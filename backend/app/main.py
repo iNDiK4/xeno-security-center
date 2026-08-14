@@ -4,9 +4,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.middleware.audit import AuditMiddleware
+from app.middleware.auth import AuthMiddleware
 
 from app.database import engine, Base
-from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone
+from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone, auth, users
+from app.security import bootstrap_admin
 
 
 @asynccontextmanager
@@ -14,6 +16,7 @@ async def lifespan(app: FastAPI):
     # Startup: create tables if not exist
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    await bootstrap_admin()
     yield
     # Shutdown
     await engine.dispose()
@@ -34,6 +37,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(AuditMiddleware)
+app.add_middleware(AuthMiddleware)
 
 app.include_router(scans.router)
 app.include_router(findings.router)
@@ -49,6 +53,8 @@ app.include_router(credentials.router)
 app.include_router(security_events.router)
 app.include_router(external_scopes.router)
 app.include_router(greenbone.router)
+app.include_router(auth.router)
+app.include_router(users.router)
 
 
 @app.get("/api/health")

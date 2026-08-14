@@ -7,6 +7,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
         if request.url.path.startswith("/api/") and request.method in {"POST","PUT","PATCH","DELETE"}:
             try:
                 async with AsyncSessionLocal() as db:
-                    db.add(AuditLog(actor=request.headers.get("x-authenticated-user","unknown"),action=request.method,resource=request.url.path,source_ip=request.headers.get("x-real-ip") or (request.client.host if request.client else None),status_code=response.status_code,details={"query":str(request.url.query)[:1000]}));await db.commit()
+                    actor=getattr(getattr(request,"state",None),"user",None)
+                    db.add(AuditLog(actor=getattr(actor,"username","anonymous"),action=request.method,resource=request.url.path,source_ip=request.headers.get("x-real-ip") or (request.client.host if request.client else None),status_code=response.status_code,details={"query":str(request.url.query)[:1000]}));await db.commit()
             except Exception:pass
         return response

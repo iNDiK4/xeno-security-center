@@ -6,9 +6,11 @@ interface FetchOptions {
 }
 
 async function fetchApi<T>(path: string, options?: FetchOptions): Promise<T> {
+  const csrf = typeof document === 'undefined' ? '' : document.cookie.split('; ').find(v => v.startsWith('xeno_csrf='))?.split('=')[1] || '';
   const res = await fetch(`${API_BASE}${path}`, {
     method: options?.method || 'GET',
-    headers: { 'Content-Type': 'application/json', ...(options?.body ? {} : {}) },
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf) } : {}) },
     body: options?.body ? JSON.stringify(options.body) : undefined,
   });
   if (!res.ok) {
@@ -17,6 +19,12 @@ async function fetchApi<T>(path: string, options?: FetchOptions): Promise<T> {
   }
   return res.json();
 }
+
+export const auth = {
+  me: () => fetchApi<{ user: { username: string; role: string; mfa_enabled: boolean } }>('/auth/me'),
+  login: (username: string, password: string, otp?: string) => fetchApi<any>('/auth/login', { method: 'POST', body: { username, password, otp: otp || undefined } }),
+  logout: () => fetchApi('/auth/logout', { method: 'POST' }),
+};
 
 // ── Dashboard ──
 export const dashboard = {
@@ -122,4 +130,4 @@ export const getSchedules = () => fetchApi<any[]>('/schedules');
 export const createSchedule = (data:any) => fetchApi<any>('/schedules',{method:'POST',body:data});
 export const deleteSchedule = (id:string) => fetchApi<any>(`/schedules/${id}`,{method:'DELETE'});
 
-export const api = { ...dashboard, scans, findings, assets, ai, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };
+export const api = { ...dashboard, scans, findings, assets, ai, auth, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };
