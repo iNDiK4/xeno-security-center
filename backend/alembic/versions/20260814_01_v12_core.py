@@ -2,7 +2,7 @@
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
-revision="20260814_01";down_revision=None;branch_labels=None;depends_on=None
+revision="20260814_01";down_revision="20260813_00";branch_labels=None;depends_on=None
 def upgrade():
     op.execute("DO $$ BEGIN CREATE TYPE finding_status_enum AS ENUM ('new','confirmed','in_progress','accepted','resolved','verified'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;")
     op.add_column('findings',sa.Column('fingerprint',sa.String(64),nullable=True))

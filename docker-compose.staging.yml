@@ -28,6 +28,27 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
+  scheduler:
+    build: ./backend
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://xeno:${POSTGRES_PASSWORD}@postgres:5432/xeno
+      WORKER_REDIS_URL: redis://redis:6379/0
+    command: python -m app.workers.scheduler
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  scanner-worker:
+    build: ./backend
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://xeno:${POSTGRES_PASSWORD}@postgres:5432/xeno
+      WORKER_REDIS_URL: redis://redis:6379/0
+    command: python -m dramatiq app.workers.scan_worker --processes 1 --threads 1
+    cap_add: [NET_RAW, NET_ADMIN]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
   frontend:
     build: ./frontend
     depends_on: [backend]
