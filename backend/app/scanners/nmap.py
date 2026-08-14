@@ -162,7 +162,7 @@ class NmapScanner(BaseScanner):
         """Thorough TCP audit plus bounded UDP coverage and safe NSE checks."""
         findings = []
         config = config or {}
-        ports = config.get("ports", "-")
+        ports = config.get("ports", "1-65535")
         tcp_args = ["-Pn", "-sS", "-sV", "--version-all", "--script=default,safe,vuln", "--script-timeout", "90s", "-T4", "-p", ports, "-oX", "-", target]
         tcp_out = await _run_nmap(tcp_args, timeout=int(config.get("timeout", 2700)))
         if tcp_out: findings.extend(await self.parse_output(tcp_out))
