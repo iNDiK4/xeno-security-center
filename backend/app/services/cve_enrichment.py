@@ -22,6 +22,11 @@ CACHE_TTL = timedelta(hours=24)
 def _parse_nvd_datetime(value: str | None) -> datetime | None:
     if not value:
         return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+    except (TypeError, ValueError):
+        logger.warning("Invalid NVD datetime: %r", value)
+        return None
 
 
 def _best_cvss(metrics: dict) -> tuple[float, str, str] | None:
@@ -58,11 +63,6 @@ def _apply_kev_record(detail: CVEDetail, record: dict) -> None:
     detail.kev_due_date = _parse_nvd_datetime(record.get("dueDate"))
     detail.kev_required_action = record.get("requiredAction")
     detail.known_ransomware_use = record.get("knownRansomwareCampaignUse")
-    try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
-    except (TypeError, ValueError):
-        logger.warning("Invalid NVD datetime: %r", value)
-        return None
 
 
 async def enrich_finding(finding: Finding, db: AsyncSession) -> Finding:
