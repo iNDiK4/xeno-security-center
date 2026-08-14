@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.finding import Finding, SeverityEnum, FindingStatusEnum, FindingHistory, FindingComment
+from app.models.asset import Asset
+from app.models.scan import ScanJob, ScanPolicy, ScanTypeEnum
 from app.services.remediation import can_transition, TERMINAL
 from pydantic import BaseModel
 from app.schemas.finding import (
@@ -123,6 +125,26 @@ async def add_comment(finding_id: uuid.UUID, payload: CommentCreate, request: Re
     db.add(FindingHistory(finding_id=finding_id, event="commented", actor=request.state.user.username))
     await db.commit(); await db.refresh(comment)
     return {"id": str(comment.id), "author": comment.author, "body": comment.body, "at": comment.created_at}
+
+@router.post("/{finding_id}/revalidate",status_code=202)
+async def revalidate_finding(finding_id:uuid.UUID,request:Request,db:AsyncSession=Depends(get_db)):
+    finding=await db.get(Finding,finding_id)
+    if not finding: raise HTTPException(404,"Находка не найдена")
+    if finding.status not in {FindingStatusEnum.resolved,FindingStatusEnum.fixed}:
+        raise HTTPException(409,"Повторная проверка доступна после фиксации выполненного исправления")
+    if not finding.asset_id: raise HTTPException(409,"Для находки не определён актив")
+    asset=await db.get(Asset,finding.asset_id)
+    if not asset or not asset.ip_address: raise HTTPException(409,"У актива нет проверяемого адреса")
+    active=await db.scalar(select(ScanJob.id).where(ScanJob.status.in_(["pending","running"]),ScanJob.config["revalidation_finding_id"].astext==str(finding.id)))
+    if active: raise HTTPException(409,"Повторная проверка уже выполняется")
+    policy=await db.scalar(select(ScanPolicy).where(ScanPolicy.slug=="host-deep",ScanPolicy.enabled.is_(True)))
+    job=ScanJob(target=asset.ip_address,scan_type=ScanTypeEnum.host_scan,policy_id=policy.id if policy else None,
+        config={"revalidation_finding_id":str(finding.id),"baseline_occurrence_count":finding.occurrence_count,
+                "requested_by":request.state.user.username,"purpose":"finding_revalidation"})
+    db.add(job);await db.flush();db.add(FindingHistory(finding_id=finding.id,event="revalidation_started",actor=request.state.user.username,details={"scan_id":str(job.id),"target":asset.ip_address}));await db.commit()
+    from app.workers.scan_worker import run_scan_task
+    run_scan_task.send(str(job.id))
+    return {"scan_id":str(job.id),"finding_id":str(finding.id),"status":"pending","target":asset.ip_address}
 
 
 @router.post("/{finding_id}/explain", response_model=AIExplanationResponse)

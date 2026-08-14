@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowLeft, Brain } from 'lucide-react';
+import { ArrowLeft, Brain, RefreshCw } from 'lucide-react';
 import SeverityBadge from '@/components/SeverityBadge';
 
 export default function FindingDetailPage() {
@@ -14,6 +14,7 @@ export default function FindingDetailPage() {
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explaining, setExplaining] = useState(false);
   const [explainError, setExplainError] = useState('');
+  const [revalidation, setRevalidation] = useState('');
 
   const { data: finding, isLoading, isError } = useQuery({
     queryKey: ['finding', findingId],
@@ -60,6 +61,7 @@ export default function FindingDetailPage() {
 
   const asset = (assetsData?.items || []).find((a: any) => a.id === finding.asset_id);
   const cveIds: string[] = finding.cve_ids || [];
+  const startRevalidation=async()=>{setRevalidation('Запуск проверки…');try{const r=await api.findings.revalidate(finding.id);setRevalidation(`Проверка запущена: ${r.scan_id}`)}catch(e:any){setRevalidation(e.message)}};
 
   return (
     <div className="space-y-6">
@@ -84,6 +86,8 @@ export default function FindingDetailPage() {
               {finding.scanner_engine && <> · {finding.scanner_engine}</>}
               {finding.created_at && <> · {new Date(finding.created_at).toLocaleString('ru-RU')}</>}
             </div>
+            <div className="mt-3 flex items-center gap-3"><span className="rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300">Статус: {finding.status}</span><span className="rounded-md border border-slate-700 px-2 py-1 text-xs text-slate-300">Проверка: {finding.verification_status}</span>{['resolved','fixed'].includes(finding.status)&&<button onClick={startRevalidation} className="flex items-center gap-1.5 rounded-md border border-cyan-700 bg-cyan-950/30 px-3 py-1 text-xs text-cyan-300"><RefreshCw size={13}/>Перепроверить исправление</button>}</div>
+            {revalidation&&<p className="mt-2 text-xs text-cyan-300">{revalidation}</p>}
           </div>
         </div>
 

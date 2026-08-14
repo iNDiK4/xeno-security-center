@@ -24,6 +24,7 @@ from app.services.finding_ingestion import ingest_finding
 from app.services.scan_artifacts import persist_artifact
 from app.scanners.base import ScannerSkipped, ScannerCancelled
 from app.services.notifications import enqueue_event
+from app.services.revalidation import evaluate_revalidation
 
 logger = logging.getLogger("scan_worker")
 
@@ -254,6 +255,16 @@ async def _run_scan(scan_id_str: str):
             job.coverage_json={"engines_total":len(coverages),"completed":sum(x.status=="completed" for x in coverages),"failed":sum(x.status=="failed" for x in coverages),"skipped":sum(x.status=="skipped" for x in coverages),"attempted":sum(x.attempted for x in coverages),"succeeded":sum(x.succeeded for x in coverages)}
             if engine_failures:
                 job.error_message = "Частичный результат: сбой движков " + ", ".join(engine_failures)
+            revalidation_id=(job.config or {}).get("revalidation_finding_id")
+            if revalidation_id:
+                original=await db.get(Finding,uuid.UUID(revalidation_id))
+                baseline=int((job.config or {}).get("baseline_occurrence_count",0))
+                outcome=evaluate_revalidation(occurrence_count=original.occurrence_count if original else baseline+1,baseline=baseline,coverage_statuses=[x.status for x in coverages],engine_failures=engine_failures)
+                if original and outcome=="passed":
+                    previous=original.status.value;original.status=FindingStatusEnum.verified;original.verification_status="confirmed";original.updated_at=datetime.utcnow()
+                    db.add(FindingHistory(finding_id=original.id,event="revalidation_passed",actor="system",details={"scan_id":str(job.id),"previous_status":previous,"coverage":job.coverage_json}))
+                elif original and outcome=="inconclusive":
+                    db.add(FindingHistory(finding_id=original.id,event="revalidation_inconclusive",actor="system",details={"scan_id":str(job.id),"failed_engines":engine_failures,"coverage":job.coverage_json}))
             await enqueue_event(db, "scan.degraded" if engine_failures else "scan.completed",
                 "high" if engine_failures else "info", {"scan_id": str(job.id), "target": job.target,
                 "title": "Сканирование завершено с ошибками" if engine_failures else "Сканирование завершено",

@@ -92,6 +92,7 @@ export const findings = {
   update: (id: string, data: any) => fetchApi<any>(`/findings/${id}`, { method: 'PATCH', body: data }),
   history: (id: string) => fetchApi<any>(`/findings/${id}/history`),
   comment: (id: string, body: string) => fetchApi<any>(`/findings/${id}/comments`, { method: 'POST', body: { body } }),
+  revalidate: (id: string) => fetchApi<any>(`/findings/${id}/revalidate`, { method: 'POST' }),
 };
 
 // ── Assets ──
