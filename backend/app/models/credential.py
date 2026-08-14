@@ -13,8 +13,8 @@ class Credential(Base):
     kind:Mapped[str]=mapped_column(String(30))
     username:Mapped[str|None]=mapped_column(String(255),nullable=True)
     secret_ciphertext:Mapped[str]=mapped_column(Text)
+    expected_host_key:Mapped[str|None]=mapped_column(Text,nullable=True)
     enabled:Mapped[bool]=mapped_column(Boolean,default=True)
     last_test_at:Mapped[datetime|None]=mapped_column(DateTime,nullable=True)
     last_test_status:Mapped[str|None]=mapped_column(String(50),nullable=True)
     created_at:Mapped[datetime]=mapped_column(DateTime,default=datetime.utcnow)
-
