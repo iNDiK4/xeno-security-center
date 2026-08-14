@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-DEST_DIR=${XENO_BACKUP_DIR:-/var/backups/xeno}
+DEST_DIR=${XENO_BACKUP_DIR:-$PROJECT_DIR/backups/manual}
 RETENTION_DAYS=${XENO_BACKUP_RETENTION_DAYS:-14}
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 umask 077

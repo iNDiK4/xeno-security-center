@@ -1,15 +1,46 @@
 import asyncio
 import ipaddress
+import shutil
+from pathlib import Path
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.asset import Asset
 from app.models.service import NetworkService
 from app.models.scan import ScanJob, ScanStatusEnum
+from app.config import settings
 
 router = APIRouter(prefix="/api/system", tags=["Система"])
+
+@router.get("/health")
+async def detailed_health(db:AsyncSession=Depends(get_db)):
+    checks={};now=datetime.utcnow()
+    try:await db.execute(text("SELECT 1"));checks["postgresql"]={"status":"ok"}
+    except Exception as exc:checks["postgresql"]={"status":"error","detail":str(exc)[:160]}
+    try:
+        from redis.asyncio import Redis
+        client=Redis.from_url(settings.REDIS_URL,socket_connect_timeout=2,socket_timeout=2);await client.ping();depth=await client.llen("dramatiq:default");await client.aclose();checks["redis"]={"status":"ok","queue_depth":depth}
+    except Exception as exc:checks["redis"]={"status":"error","detail":str(exc)[:160]}
+    stale=await db.scalar(select(func.count(ScanJob.id)).where(ScanJob.status==ScanStatusEnum.running,ScanJob.started_at<now-timedelta(hours=2))) or 0
+    pending=await db.scalar(select(func.count(ScanJob.id)).where(ScanJob.status==ScanStatusEnum.pending)) or 0
+    checks["scan_pipeline"]={"status":"degraded" if stale else "ok","pending":pending,"stale_running":stale}
+    checks["greenbone"]={"status":"ok" if settings.GREENBONE_ENABLED and Path(settings.GREENBONE_SOCKET).exists() else "disabled" if not settings.GREENBONE_ENABLED else "error","socket":settings.GREENBONE_SOCKET}
+    try:
+        usage=shutil.disk_usage(settings.SCAN_ARTIFACT_DIR);free_percent=round(usage.free/usage.total*100,1);checks["artifact_storage"]={"status":"ok" if free_percent>=15 else "degraded","free_bytes":usage.free,"total_bytes":usage.total,"free_percent":free_percent}
+    except OSError as exc:checks["artifact_storage"]={"status":"error","detail":str(exc)[:160]}
+    backup_root=Path("/backups")
+    backups=sorted(
+        [*backup_root.rglob("xeno-*.tar"),*backup_root.glob("*.dump")],
+        key=lambda p:p.stat().st_mtime,
+        reverse=True,
+    ) if backup_root.exists() else []
+    if backups:
+        age=round((now-datetime.fromtimestamp(backups[0].stat().st_mtime)).total_seconds()/3600,1);checks["backup"]={"status":"ok" if age<=36 else "degraded","latest":backups[0].name,"age_hours":age,"size_bytes":backups[0].stat().st_size}
+    else:checks["backup"]={"status":"error","detail":"Резервные копии не найдены"}
+    status="error" if any(x["status"]=="error" for x in checks.values()) else "degraded" if any(x["status"]=="degraded" for x in checks.values()) else "ok"
+    return {"status":status,"checked_at":now,"checks":checks}
 
 async def tool_version(name, args):
     try:

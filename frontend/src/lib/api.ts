@@ -45,6 +45,7 @@ export const securitySettings = {
   me: auth.me,
   engines: () => fetchApi<any[]>('/system/engines'),
   auditIntegrity: () => fetchApi<any>('/audit/integrity'),
+  systemHealth: () => fetchApi<any>('/system/health'),
   tokens: () => fetchApi<any[]>('/tokens'),
   createToken: (name:string, scopes:string[]) => fetchApi<any>('/tokens',{method:'POST',body:{name,scopes,expires_days:90}}),
   revokeToken: (id:string) => fetchApi<any>(`/tokens/${id}`,{method:'DELETE'}),

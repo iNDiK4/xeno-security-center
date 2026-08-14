@@ -41,10 +41,12 @@ services:
       - .env
     environment:
       WORKER_REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://redis:6379/0
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     volumes:
       - /run/xeno-greenbone:/run/greenbone
       - scan_artifacts:/var/lib/xeno/artifacts
+      - ./backups:/backups:ro
 
   scheduler:
     restart: unless-stopped

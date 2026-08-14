@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.middleware.audit import AuditMiddleware
 from app.middleware.auth import AuthMiddleware
+from app.middleware.request_context import RequestContextMiddleware,configure_logging
 
 from app.database import engine, Base
 from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone, auth, users, intelligence, tokens, audit, exposure_changes, notifications, setup, remediation
@@ -13,6 +14,7 @@ from app.security import bootstrap_admin
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_logging()
     # Startup: create tables if not exist
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -38,6 +40,7 @@ app.add_middleware(
 )
 app.add_middleware(AuditMiddleware)
 app.add_middleware(AuthMiddleware)
+app.add_middleware(RequestContextMiddleware)
 
 app.include_router(scans.router)
 app.include_router(findings.router)

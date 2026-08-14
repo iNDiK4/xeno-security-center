@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
-import { Activity, Server, ShieldAlert, Radar, Radio } from 'lucide-react';
+import { api, securitySettings } from '@/lib/api';
+import { Activity, Server, ShieldAlert, Radar, Radio, Database, HardDrive } from 'lucide-react';
 
 export default function MonitoringPage() {
   const [monitoring, setMonitoring] = useState(true);
@@ -25,6 +25,7 @@ export default function MonitoringPage() {
     queryFn: () => api.assets.list({ page: 1, limit: 50 }),
     refetchInterval: monitoring ? 30000 : undefined,
   });
+  const {data:health}=useQuery<any>({queryKey:['system-health'],queryFn:securitySettings.systemHealth,refetchInterval:30000});
 
   const scans = (scansData?.items || []) as any[];
   const findings = (findingsData?.items || []) as any[];
@@ -81,6 +82,7 @@ export default function MonitoringPage() {
       </div>
 
       {/* Summary cards */}
+      <div className="rounded-xl border border-[#1f2937] bg-[#0d1220] p-4"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><Database size={17} className="text-cyan-400"/>Состояние платформы</h2><span className={`rounded-full px-2 py-1 text-xs ${health?.status==='ok'?'bg-emerald-950 text-emerald-400':health?.status==='degraded'?'bg-amber-950 text-amber-400':'bg-red-950 text-red-400'}`}>{health?.status||'проверка'}</span></div><div className="grid gap-2 md:grid-cols-3 lg:grid-cols-6">{Object.entries(health?.checks||{}).map(([name,value]:any)=><div key={name} className="rounded-lg border border-slate-800 p-3"><div className="flex items-center gap-1 text-xs text-slate-500"><HardDrive size={12}/>{name}</div><b className={`mt-1 block text-sm ${value.status==='ok'?'text-emerald-400':value.status==='disabled'?'text-slate-500':'text-amber-400'}`}>{value.status}</b>{value.age_hours!=null&&<span className="text-[10px] text-slate-500">{value.age_hours} ч назад</span>}</div>)}</div></div>
       <div className="grid grid-cols-4 gap-3">
         <div className="rounded-xl border border-[#1f2937] bg-[#0d1220] p-4">
           <div className="flex items-center gap-2 text-[11px] text-[#6b7280] uppercase tracking-wider">
