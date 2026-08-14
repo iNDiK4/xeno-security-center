@@ -14,6 +14,7 @@ import {
   ChevronRight,
   KeyRound,
   CalendarClock,
+  Globe2,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: '/findings', label: 'Уязвимости', icon: ShieldAlert },
   { href: '/scans', label: 'Сканирование', icon: Radar },
   { href: '/access', label: 'Доверенный доступ', icon: KeyRound },
+  { href: '/external', label: 'Внешний контур', icon: Globe2 },
   { href: '/schedules', label: 'Расписания', icon: CalendarClock },
   { href: '/monitoring', label: 'Мониторинг', icon: Activity },
   { href: '/reports', label: 'Отчёты', icon: FileText },
@@ -69,7 +71,7 @@ export default function Sidebar() {
           </div>
         </div>
         <p className="text-[10px] text-[#4b5563] px-1">
-          XENO Security v2.4.1<br />ядро сканера 4.8.2 · лицензия Enterprise
+          XENO Security 1.2<br />защищённый контур управления
         </p>
       </div>
     </aside>

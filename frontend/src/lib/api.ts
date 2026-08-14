@@ -113,9 +113,13 @@ export const getCredentials = () => fetchApi<any[]>('/credentials');
 export const createCredential = (data:any) => fetchApi<any>('/credentials',{method:'POST',body:data});
 export const testCredential = (id:string) => fetchApi<any>(`/credentials/${id}/test`,{method:'POST'});
 export const deleteCredential = (id:string) => fetchApi<any>(`/credentials/${id}`,{method:'DELETE'});
+export const getSshHostKey = (assetId:string) => fetchApi<any>(`/credentials/assets/${assetId}/ssh-host-key`);
 export const getSecurityEvents = () => fetchApi<any>('/security-events?page_size=100');
+export const getExternalScopes = () => fetchApi<any[]>('/external-scopes');
+export const createExternalScope = (data:any) => fetchApi<any>('/external-scopes',{method:'POST',body:data});
+export const confirmExternalScope = (id:string) => fetchApi<any>(`/external-scopes/${id}/confirm`,{method:'POST'});
 export const getSchedules = () => fetchApi<any[]>('/schedules');
 export const createSchedule = (data:any) => fetchApi<any>('/schedules',{method:'POST',body:data});
 export const deleteSchedule = (id:string) => fetchApi<any>(`/schedules/${id}`,{method:'DELETE'});
 
-export const api = { ...dashboard, scans, findings, assets, ai, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSecurityEvents, getSchedules, createSchedule, deleteSchedule };
+export const api = { ...dashboard, scans, findings, assets, ai, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };

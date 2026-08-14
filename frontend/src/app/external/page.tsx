@@ -1,0 +1,15 @@
+"use client";
+import {useState} from "react";
+import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
+import {Globe2,ShieldCheck,TriangleAlert} from "lucide-react";
+import {api} from "@/lib/api";
+export default function ExternalPage(){
+ const qc=useQueryClient();const scopes=useQuery({queryKey:["external-scopes"],queryFn:api.getExternalScopes});
+ const [form,setForm]=useState({target:"",display_name:"",confirmation_method:"dns-txt",confirmation_evidence:""});
+ const refresh=()=>qc.invalidateQueries({queryKey:["external-scopes"]});
+ const create=useMutation({mutationFn:api.createExternalScope,onSuccess:refresh});const confirm=useMutation({mutationFn:api.confirmExternalScope,onSuccess:refresh});
+ return <div className="space-y-6"><header><div className="eyebrow">Attack surface management</div><h1>Внешний контур</h1><p>Пассивная разведка и проверка открытых сервисов только для подтверждённых доменов и IP вашей организации.</p></header>
+ <div className="rounded-xl border border-amber-800/50 bg-amber-950/20 p-4 flex gap-3 text-sm"><TriangleAlert className="text-amber-400 shrink-0"/><div><b>Контроль полномочий</b><p className="text-slate-400 mt-1">До подтверждения владения активное сканирование заблокировано. Аудит паролей перебором не выполняется.</p></div></div>
+ <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.5fr] gap-6"><form className="panel p-5 space-y-4" onSubmit={e=>{e.preventDefault();create.mutate(form)}}><div className="flex gap-2"><Globe2 className="text-cyan-400"/><b>Добавить область</b></div><label className="block text-xs text-slate-400">Домен или IP<input className="input mt-2 w-full font-mono" value={form.target} onChange={e=>setForm({...form,target:e.target.value})} required/></label><label className="block text-xs text-slate-400">Название<input className="input mt-2 w-full" value={form.display_name} onChange={e=>setForm({...form,display_name:e.target.value})} required/></label><label className="block text-xs text-slate-400">Доказательство владения<textarea className="input mt-2 w-full min-h-24" placeholder="DNS TXT, файл на сайте или реквизиты документа" value={form.confirmation_evidence} onChange={e=>setForm({...form,confirmation_evidence:e.target.value})} required/></label><button className="btn-primary w-full">Сохранить область</button></form>
+ <section className="panel"><div className="panel-title"><b>Контролируемые области</b></div>{(scopes.data||[]).length===0?<p className="p-8 text-slate-500 text-center">Внешние активы ещё не добавлены.</p>:(scopes.data||[]).map((s:any)=><div className="table-row flex items-center gap-4" key={s.id}><Globe2 className="text-slate-500"/><div><b>{s.display_name}</b><p className="font-mono text-xs text-slate-500">{s.target}</p></div><span className={`status ml-auto ${s.ownership_confirmed?"ok":"warn"}`}>{s.ownership_confirmed?"владение подтверждено":"ожидает проверки"}</span>{!s.ownership_confirmed&&<button className="text-xs border border-cyan-800 px-3 py-2 rounded" onClick={()=>confirm.mutate(s.id)}><ShieldCheck size={14} className="inline mr-1"/>Подтвердить</button>}</div>)}</section></div></div>;
+}
