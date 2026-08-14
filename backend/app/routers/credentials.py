@@ -71,15 +71,11 @@ async def ssh_host_key(asset_id:uuid.UUID,db:AsyncSession=Depends(get_db)):
     if not asset: raise HTTPException(404,"Актив не найден")
     try:
         import asyncssh
-        async with asyncssh.connect(asset.ip_address,username="invalid-xeno-probe",known_hosts=None,connect_timeout=8) as conn:
-            key=conn.get_server_host_key()
-    except asyncssh.PermissionDenied as exc:
-        key=exc.key if hasattr(exc,"key") else None
-        if key is None: raise HTTPException(502,"Сервер не предоставил ключ до аутентификации")
+        key=await asyncio.wait_for(asyncssh.get_server_host_key(asset.ip_address),8)
+        if key is None: raise HTTPException(502,"Сервер не предоставил ключ SSH")
     except Exception as exc:
-        # AsyncSSH normally exposes the key only after key exchange, even when auth fails.
-        key=getattr(exc,"key",None)
-        if key is None: raise HTTPException(502,f"Не удалось получить ключ SSH: {str(exc)[:180]}")
+        if isinstance(exc,HTTPException): raise
+        raise HTTPException(502,f"Не удалось получить ключ SSH: {str(exc)[:180]}")
     return {"asset_id":str(asset.id),"ip":asset.ip_address,"fingerprint":key.get_fingerprint("sha256"),"public_key":key.export_public_key().decode().strip(),"confirmation_required":True}
 @router.delete("/{credential_id}",status_code=204)
 async def delete_credential(credential_id:uuid.UUID,db:AsyncSession=Depends(get_db)):
