@@ -1,0 +1,90 @@
+version: "3.9"
+
+services:
+  postgres:
+    restart: unless-stopped
+    image: postgres:16-alpine
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: xeno
+      POSTGRES_USER: xeno
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xeno"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  redis:
+    restart: unless-stopped
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  backend:
+    restart: unless-stopped
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      WORKER_REDIS_URL: redis://redis:6379/0
+
+  backup:
+    restart: unless-stopped
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    command: sh -c 'while true; do pg_dump -h postgres -U xeno -d xeno -Fc -f /backups/xeno-$$(date +%Y%m%d-%H%M).dump; find /backups -type f -name "*.dump" -mtime +14 -delete; sleep 86400; done'
+
+  frontend:
+    restart: unless-stopped
+    build: ./frontend
+    depends_on:
+      - backend
+
+  scanner-worker:
+    restart: unless-stopped
+    build: ./backend
+    command: python -m dramatiq app.workers.scan_worker --processes 1 --threads 1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+
+  nginx:
+    restart: unless-stopped
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./.htpasswd:/etc/nginx/.htpasswd:ro
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  pgdata:

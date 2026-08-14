@@ -1,0 +1,113 @@
+const API_BASE = '/api';
+
+interface FetchOptions {
+  method?: string;
+  body?: any;
+}
+
+async function fetchApi<T>(path: string, options?: FetchOptions): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: options?.method || 'GET',
+    headers: { 'Content-Type': 'application/json', ...(options?.body ? {} : {}) },
+    body: options?.body ? JSON.stringify(options.body) : undefined,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || `Ошибка ${res.status}`);
+  }
+  return res.json();
+}
+
+// ── Dashboard ──
+export const dashboard = {
+  getSummary: () => fetchApi<{ total_assets: number; total_findings: number; average_risk_score: number; risk_distribution: Record<string, number>; recent_scans: any[] }>('/dashboard/summary'),
+  getRiskTrend: () => fetchApi<any[]>('/dashboard/risk-trend'),
+  getTopVulnerable: () => fetchApi<any[]>('/dashboard/top-vulnerable'),
+};
+
+// ── Scans ──
+export const scans = {
+  list: (params?: { page?: number; limit?: number }) =>
+    fetchApi<any>('/scans' + (params ? `?page=${params.page}&limit=${params.limit}` : '')),
+  get: (id: string) => fetchApi<any>(`/scans/${id}`),
+  create: (data: { target: string; scan_type: string; config?: any }) =>
+    fetchApi<any>('/scans', { method: 'POST', body: data }),
+  cancel: (id: string) => fetchApi(`/scans/${id}/cancel`, { method: 'POST' }),
+  delete: (id: string) => fetchApi(`/scans/${id}`, { method: 'DELETE' }),
+};
+
+// ── Findings ──
+export const findings = {
+  list: (params?: { scan_id?: string; severity?: string; asset_id?: string; scanner_engine?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.scan_id) qs.set('scan_id', params.scan_id);
+    if (params?.severity) qs.set('severity', params.severity);
+    if (params?.asset_id) qs.set('asset_id', params.asset_id);
+    if (params?.scanner_engine) qs.set('scanner_engine', params.scanner_engine);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    return fetchApi<any>(`/findings${qs.toString() ? '?' + qs.toString() : ''}`);
+  },
+  get: (id: string) => fetchApi<any>(`/findings/${id}`),
+  explain: (id: string) => fetchApi<any>(`/findings/${id}/explain`, { method: 'POST' }),
+  explainBatch: (ids: string[]) => fetchApi<any>('/findings/explain-batch', { method: 'POST', body: { finding_ids: ids } }),
+  stats: () => fetchApi<any>('/findings/stats'),
+};
+
+// ── Assets ──
+export const assets = {
+  list: (params?: { search?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    return fetchApi<any>(`/assets${qs.toString() ? '?' + qs.toString() : ''}`);
+  },
+  get: (id: string) => fetchApi<any>(`/assets/${id}`),
+  delete: (id: string) => fetchApi(`/assets/${id}`, { method: 'DELETE' }),
+};
+
+// ── AI ──
+export const ai = {
+  explain: (findingData: any) => fetchApi<any>('/ai/explain', { method: 'POST', body: findingData }),
+  models: () => fetchApi<string[]>('/ai/models'),
+  configure: (config: { api_base_url?: string; api_key?: string; model?: string }) =>
+    fetchApi('/ai/configure', { method: 'POST', body: config }),
+};
+
+// Convenience re-export
+// Backwards-compatible wrappers for pages that call api.listAssets(page, pageSize, search) etc.
+export const listAssets = (page: number, pageSize: number, search?: string) =>
+  assets.list({ page, limit: pageSize, search });
+
+export const listFindings = (
+  page: number,
+  pageSize: number,
+  scanId?: string,
+  severity?: string,
+  assetId?: string,
+  scannerEngine?: string
+) =>
+  findings.list({ page, limit: pageSize, scan_id: scanId, severity, asset_id: assetId, scanner_engine: scannerEngine });
+
+export const listScans = (page: number, pageSize: number, status?: string) =>
+  scans.list({ page, limit: pageSize });
+
+export const getFinding = (id: string) => findings.get(id);
+export const getScan = (id: string) => scans.get(id);
+export const getAsset = (id: string) => assets.get(id);
+export const createScan = (data: { target: string; scan_type: string; config?: any }) => scans.create(data);
+export const explainFinding = (id: string) => findings.explain(id);
+export const getDashboardSummary = () => dashboard.getSummary();
+export const getRiskTrend = () => dashboard.getRiskTrend();
+export const getTopVulnerable = () => dashboard.getTopVulnerable();
+export const configureAI = (api_base_url?: string, api_key?: string, model?: string) => ai.configure({ api_base_url, api_key, model });
+export const getAIModels = () => ai.models();
+
+export const quickPortScan = (target: string) => fetchApi(`/tools/port-scan`, { method: 'POST', body: { target } });
+export const lookupCVE = (cve_id: string) => fetchApi(`/tools/cve/${cve_id}`);
+export const checkSSL = (domain: string) => fetchApi(`/tools/ssl-check`, { method: 'POST', body: { domain } });
+export const dnsLookup = (domain: string) => fetchApi(`/tools/dns`, { method: 'POST', body: { domain } });
+export const findSubdomains = (domain: string) => fetchApi(`/tools/subdomains`, { method: 'POST', body: { domain } });
+
+export const api = { ...dashboard, scans, findings, assets, ai, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains };

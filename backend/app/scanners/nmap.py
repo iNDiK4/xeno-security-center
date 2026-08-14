@@ -1,0 +1,209 @@
+import asyncio
+import logging
+import xmltodict
+from typing import List
+
+from app.scanners.base import BaseScanner
+from app.models.asset import Asset
+from app.models.finding import Finding, SeverityEnum
+
+logger = logging.getLogger(__name__)
+
+
+async def _run_nmap(args: list[str], timeout: int = 300) -> str:
+    """Run nmap as subprocess and return stdout."""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "nmap", *args,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        if stderr:
+            logger.warning(f"Nmap stderr: {stderr.decode()[:500]}")
+        return stdout.decode("utf-8", errors="replace")
+    except asyncio.TimeoutError:
+        logger.error(f"Nmap timeout after {timeout}s")
+        return ""
+    except FileNotFoundError:
+        logger.error("Nmap binary not found in container")
+        return ""
+    except Exception as e:
+        logger.error(f"Nmap error: {e}")
+        return ""
+
+
+class NmapScanner(BaseScanner):
+    name = "nmap"
+
+    async def discover(self, target: str) -> List[Asset]:
+        """Host discovery with ping sweep (-sn)."""
+        assets = []
+        out = await _run_nmap(["-sn", "-oX", "-", target])
+        if not out:
+            return assets
+        try:
+            data = xmltodict.parse(out)
+            hosts = data.get("nmaprun", {}).get("host", [])
+            if isinstance(hosts, dict):
+                hosts = [hosts]
+            for host in hosts:
+                addr = host.get("address", {})
+                if isinstance(addr, list):
+                    addr = addr[0] if addr else {}
+                ip = addr.get("@addr", "")
+                if not ip:
+                    continue
+                hostname = ""
+                hostnames = host.get("hostnames", {}).get("hostname", [])
+                if isinstance(hostnames, dict):
+                    hostnames = [hostnames]
+                for hn in hostnames:
+                    if hn.get("@name"):
+                        hostname = hn["@name"]
+                        break
+                mac = addr.get("@addr", "") if addr.get("@addrtype") == "mac" else ""
+                # find mac in list form
+                if isinstance(host.get("address"), list):
+                    for a in host["address"]:
+                        if a.get("@addrtype") == "mac":
+                            mac = a.get("@addr", "")
+                assets.append(Asset(
+                    ip_address=ip,
+                    hostname=hostname,
+                    mac_address=mac or None,
+                ))
+        except Exception as e:
+            logger.error(f"Nmap discover parse error: {e}")
+        return assets
+
+    async def fingerprint(self, target: str) -> List[Asset]:
+        """Service/OS fingerprinting (-sV -O)."""
+        assets = []
+        out = await _run_nmap(["-sV", "-O", "--osscan-guess", "-oX", "-", target])
+        if not out:
+            return assets
+        try:
+            data = xmltodict.parse(out)
+            hosts = data.get("nmaprun", {}).get("host", [])
+            if isinstance(hosts, dict):
+                hosts = [hosts]
+            for host in hosts:
+                addr = host.get("address", {})
+                if isinstance(addr, list):
+                    addr = addr[0] if addr else {}
+                ip = addr.get("@addr", "")
+                if not ip:
+                    continue
+                os_guess = None
+                os_cpe = None
+                osmatch = host.get("os", {}).get("osmatch", [])
+                if isinstance(osmatch, dict):
+                    osmatch = [osmatch]
+                if osmatch:
+                    os_guess = osmatch[0].get("@name")
+                    osclass = osmatch[0].get("osclass", [])
+                    if isinstance(osclass, dict):
+                        osclass = [osclass]
+                    for oc in osclass:
+                        if oc.get("@cpe"):
+                            os_cpe = oc["@cpe"]
+                            break
+                hostname = ""
+                hostnames = host.get("hostnames", {}).get("hostname", [])
+                if isinstance(hostnames, dict):
+                    hostnames = [hostnames]
+                for hn in hostnames:
+                    if hn.get("@name"):
+                        hostname = hn["@name"]
+                        break
+                mac = ""
+                if isinstance(host.get("address"), list):
+                    for a in host["address"]:
+                        if a.get("@addrtype") == "mac":
+                            mac = a.get("@addr", "")
+                assets.append(Asset(
+                    ip_address=ip,
+                    hostname=hostname,
+                    mac_address=mac or None,
+                    os_guess=os_guess,
+                    os_cpe=os_cpe,
+                ))
+        except Exception as e:
+            logger.error(f"Nmap fingerprint parse error: {e}")
+        return assets
+
+    async def scan(self, target: str, scan_type: str, config: dict | None = None) -> List[Finding]:
+        """Full port scan with NSE vuln scripts."""
+        findings = []
+        ports = (config or {}).get("ports", "1-10000")
+        out = await _run_nmap(["-sV", "-sC", "--script=vuln", "-p", ports, "-oX", "-", target], timeout=600)
+        if not out:
+            return findings
+        findings = await self.parse_output(out)
+        for f in findings:
+            f.scanner_engine = self.name
+        return findings
+
+    async def parse_output(self, raw: str) -> List[Finding]:
+        findings = []
+        if not raw:
+            return findings
+        try:
+            data = xmltodict.parse(raw)
+            hosts = data.get("nmaprun", {}).get("host", [])
+            if isinstance(hosts, dict):
+                hosts = [hosts]
+            for host in hosts:
+                addr = host.get("address", {})
+                if isinstance(addr, list):
+                    addr = addr[0] if addr else {}
+                ip = addr.get("@addr", "")
+                ports = host.get("ports", {}).get("port", [])
+                if isinstance(ports, dict):
+                    ports = [ports]
+                for port in ports:
+                    port_id = port.get("@portid", "")
+                    proto = port.get("@protocol", "tcp")
+                    state = port.get("state", {}).get("@state", "")
+                    if state != "open":
+                        continue
+                    service = port.get("service", {}) or {}
+                    name = service.get("@name", "unknown")
+                    version = service.get("@version", "")
+                    product = service.get("@product", "")
+                    title = f"Открытый порт {port_id}/{proto}: {name}"
+                    if product:
+                        title += f" ({product} {version})".strip()
+                    desc = f"Обнаружен открытый порт {port_id}/{proto}"
+                    if product:
+                        desc += f" с сервисом {product} {version}"
+                    cpe = service.get("@cpe", "")
+                    findings.append(Finding(
+                        title=title,
+                        description=desc,
+                        severity=SeverityEnum.info,
+                        cpe=cpe or None,
+                        scanner_engine=self.name,
+                        scanner_confidence=0.9,
+                    ))
+                    scripts = port.get("script", [])
+                    if isinstance(scripts, dict):
+                        scripts = [scripts]
+                    for script in scripts:
+                        if not isinstance(script, dict):
+                            continue
+                        script_id = script.get("@id", "")
+                        if "vuln" in script_id or "vulns" in script_id:
+                            output = script.get("@output", "")
+                            findings.append(Finding(
+                                title=f"Уязвимость скриптом NSE: {script_id}",
+                                description=output[:2000],
+                                severity=SeverityEnum.medium,
+                                evidence=output[:5000],
+                                scanner_engine=self.name,
+                                scanner_confidence=0.7,
+                            ))
+        except Exception as e:
+            logger.error(f"Nmap parse error: {e}")
+        return findings
