@@ -1,5 +1,5 @@
 import asyncio,json
-from app.scanners.base import BaseScanner,ScannerExecutionError
+from app.scanners.base import BaseScanner,ScannerExecutionError,communicate_cancellable
 from app.models.asset import Asset
 from app.models.finding import Finding,SeverityEnum
 
@@ -12,8 +12,8 @@ class NaabuScanner(BaseScanner):
         cmd=["naabu","-host",target,"-json","-silent","-rate",rate,"-retries","2"]
         if ports!="top-1000":cmd.extend(["-p",ports])
         proc=await asyncio.create_subprocess_exec(*cmd,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
-        try:out,err=await asyncio.wait_for(proc.communicate(),timeout=min(int(cfg.get("naabu_timeout",1200)),3600))
-        except asyncio.TimeoutError:proc.kill();await proc.wait();raise ScannerExecutionError("Naabu превысил лимит времени")
+        try:out,err=await communicate_cancellable(proc,timeout=min(int(cfg.get("naabu_timeout",1200)),3600),callback=self.cancellation_callback)
+        except asyncio.TimeoutError:raise ScannerExecutionError("Naabu превысил лимит времени")
         self.artifact_bytes=out
         if proc.returncode not in (0,1) and not out:raise ScannerExecutionError(err.decode(errors="replace")[:1000] or "Naabu завершился с ошибкой")
         return await self.parse_output(out.decode(errors="replace"))

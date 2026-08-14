@@ -3,7 +3,7 @@ import json
 import logging
 from typing import List
 
-from app.scanners.base import BaseScanner, ScannerSkipped, ScannerExecutionError
+from app.scanners.base import BaseScanner, ScannerSkipped, ScannerExecutionError, communicate_cancellable, ScannerCancelled
 from app.models.asset import Asset
 from app.models.finding import Finding, SeverityEnum
 
@@ -46,7 +46,7 @@ class TrivyScanner(BaseScanner):
             proc = await asyncio.create_subprocess_exec(
                 *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
             )
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=900)
+            stdout, stderr = await communicate_cancellable(proc,timeout=900,callback=self.cancellation_callback)
             if proc.returncode not in (0, 1):
                 logger.error(f"Trivy error: {stderr.decode()}")
                 return findings
@@ -56,6 +56,8 @@ class TrivyScanner(BaseScanner):
                 findings = await self.parse_output(raw)
                 for f in findings:
                     f.scanner_engine = self.name
+        except ScannerCancelled:
+            raise
         except asyncio.TimeoutError:
             logger.error("Trivy scan timed out")
         except Exception as e:

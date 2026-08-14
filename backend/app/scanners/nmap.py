@@ -7,11 +7,12 @@ from typing import List
 from app.scanners.base import BaseScanner
 from app.models.asset import Asset
 from app.models.finding import Finding, SeverityEnum
+from app.scanners.base import communicate_cancellable, ScannerCancelled
 
 logger = logging.getLogger(__name__)
 
 
-async def _run_nmap(args: list[str], timeout: int = 300) -> str:
+async def _run_nmap(args: list[str], timeout: int = 300, callback=None) -> str:
     """Run nmap as subprocess and return stdout."""
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -19,10 +20,12 @@ async def _run_nmap(args: list[str], timeout: int = 300) -> str:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        stdout, stderr = await communicate_cancellable(proc,timeout=timeout,callback=callback)
         if stderr:
             logger.warning(f"Nmap stderr: {stderr.decode()[:500]}")
         return stdout.decode("utf-8", errors="replace")
+    except ScannerCancelled:
+        raise
     except asyncio.TimeoutError:
         logger.error(f"Nmap timeout after {timeout}s")
         return ""
@@ -41,7 +44,7 @@ class NmapScanner(BaseScanner):
         """Host discovery with ping sweep (-sn)."""
         assets = []
         # Multi-probe discovery: ARP on local L2 plus ICMP and common TCP ports.
-        out = await _run_nmap(["-sn", "-n", "-PR", "-PE", "-PP", "-PS22,53,80,135,139,443,445,3389,8000,8080,25565", "-PA80,443,3389", "--reason", "-oX", "-", target], timeout=420)
+        out = await _run_nmap(["-sn", "-n", "-PR", "-PE", "-PP", "-PS22,53,80,135,139,443,445,3389,8000,8080,25565", "-PA80,443,3389", "--reason", "-oX", "-", target], timeout=420,callback=self.cancellation_callback)
         if not out:
             return assets
         try:
@@ -91,7 +94,7 @@ class NmapScanner(BaseScanner):
     async def fingerprint(self, target: str) -> List[Asset]:
         """Service/OS fingerprinting (-sV -O)."""
         assets = []
-        out = await _run_nmap(["-Pn", "-sV", "-O", "--osscan-guess", "--top-ports", "1000", "--reason", "-oX", "-", target], timeout=900)
+        out = await _run_nmap(["-Pn", "-sV", "-O", "--osscan-guess", "--top-ports", "1000", "--reason", "-oX", "-", target], timeout=900,callback=self.cancellation_callback)
         if not out:
             return assets
         try:
@@ -164,10 +167,10 @@ class NmapScanner(BaseScanner):
         config = config or {}
         ports = config.get("ports", "1-65535")
         tcp_args = ["-Pn", "-sS", "-sV", "--version-all", "--script=default,safe,vuln", "--script-timeout", "90s", "-T4", "-p", ports, "-oX", "-", target]
-        tcp_out = await _run_nmap(tcp_args, timeout=int(config.get("timeout", 2700)))
+        tcp_out = await _run_nmap(tcp_args, timeout=int(config.get("timeout", 2700)),callback=self.cancellation_callback)
         if tcp_out: findings.extend(await self.parse_output(tcp_out))
         if config.get("udp", True):
-            udp_out = await _run_nmap(["-Pn", "-sU", "-sV", "--version-light", "--top-ports", str(config.get("udp_top_ports", 200)), "-T4", "-oX", "-", target], timeout=1200)
+            udp_out = await _run_nmap(["-Pn", "-sU", "-sV", "--version-light", "--top-ports", str(config.get("udp_top_ports", 200)), "-T4", "-oX", "-", target], timeout=1200,callback=self.cancellation_callback)
             if udp_out: findings.extend(await self.parse_output(udp_out))
         for f in findings:
             f.scanner_engine = self.name

@@ -3,7 +3,7 @@ import json
 import logging
 from typing import List
 
-from app.scanners.base import BaseScanner
+from app.scanners.base import BaseScanner, communicate_cancellable, ScannerCancelled
 from app.models.asset import Asset
 from app.models.finding import Finding, SeverityEnum
 
@@ -39,7 +39,7 @@ class NucleiScanner(BaseScanner):
             proc = await asyncio.create_subprocess_exec(
                 *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
             )
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=600)
+            stdout, stderr = await communicate_cancellable(proc,timeout=600,callback=self.cancellation_callback)
             self.artifact_bytes=stdout; self.artifact_extension="jsonl"; self.artifact_content_type="application/x-ndjson"
             if proc.returncode != 0 and not stdout:
                 logger.error(f"Nuclei stderr: {stderr.decode()}")
@@ -52,9 +52,10 @@ class NucleiScanner(BaseScanner):
                     findings.extend(await self._parse_result(result))
                 except json.JSONDecodeError:
                     continue
+        except ScannerCancelled:
+            raise
         except asyncio.TimeoutError:
             logger.error("Nuclei scan timed out")
-            proc.kill()
         except Exception as e:
             logger.error(f"Nuclei scan error: {e}")
         return findings

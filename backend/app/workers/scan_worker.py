@@ -22,7 +22,7 @@ from app.services.cve_enrichment import enrich_finding
 from app.services.asset_resolver import resolve_asset
 from app.services.finding_ingestion import ingest_finding
 from app.services.scan_artifacts import persist_artifact
-from app.scanners.base import ScannerSkipped
+from app.scanners.base import ScannerSkipped, ScannerCancelled
 
 logger = logging.getLogger("scan_worker")
 
@@ -126,6 +126,10 @@ async def _run_scan(scan_id_str: str):
             policy=(await db.execute(select(ScanPolicy).where(ScanPolicy.id==job.policy_id,ScanPolicy.enabled.is_(True)))).scalar_one_or_none() if job.policy_id else None
             scanners=[registry.get(name) for name in policy.engines] if policy else registry.get_scanners_for_type(job.scan_type)
             policy_config=dict(policy.engine_config or {}) if policy else {}
+            async def task_is_active(_progress=0,_external_id=""):
+                await db.refresh(job)
+                return job.status != ScanStatusEnum.cancelled
+            for scanner in scanners: scanner.cancellation_callback=task_is_active
             all_findings = []
             discovered_count = 0
 
@@ -180,6 +184,7 @@ async def _run_scan(scan_id_str: str):
                         await db.commit(); await db.refresh(job)
                         return job.status != ScanStatusEnum.cancelled
                     runtime_config["_progress_callback"] = update_progress
+                    scanner.cancellation_callback=update_progress
                     findings = await scanner.scan(job.target, job.scan_type.value, runtime_config)
                     all_findings.extend(findings)
                     run.status = "completed"; run.progress = 100; run.findings_count = len(findings)
@@ -190,6 +195,11 @@ async def _run_scan(scan_id_str: str):
                 except ScannerSkipped as skipped:
                     run.status="skipped";run.progress=100;run.error_message=str(skipped)[:2000]
                     coverage.status="skipped";coverage.limitations=[str(skipped)]
+                except ScannerCancelled as cancelled:
+                    run.status="cancelled";run.progress=100;run.error_message=str(cancelled)
+                    coverage.status="cancelled";coverage.limitations=[str(cancelled)]
+                    run.completed_at=datetime.utcnow();coverage.completed_at=datetime.utcnow()
+                    job.status=ScanStatusEnum.cancelled;job.completed_at=datetime.utcnow();job.phase="cancelled";await db.commit();return
                 except Exception as engine_error:
                     logger.exception("Secondary engine %s failed", scanner.name)
                     run.status = "failed"; run.error_message = str(engine_error)[:2000]
@@ -247,6 +257,8 @@ async def _run_scan(scan_id_str: str):
 
             logger.info(f"Scan {scan_id} completed with {len(all_findings)} findings")
 
+        except ScannerCancelled:
+            job.status=ScanStatusEnum.cancelled;job.completed_at=datetime.utcnow();job.phase="cancelled";await db.commit()
         except Exception as e:
             logger.exception(f"Scan {scan_id} failed: {e}")
             job.status = ScanStatusEnum.failed

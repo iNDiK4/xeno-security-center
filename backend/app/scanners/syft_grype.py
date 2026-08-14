@@ -1,5 +1,5 @@
 import asyncio,json,re
-from app.scanners.base import BaseScanner,ScannerSkipped,ScannerExecutionError
+from app.scanners.base import BaseScanner,ScannerSkipped,ScannerExecutionError,communicate_cancellable
 from app.models.finding import Finding,SeverityEnum
 
 SEV={"Critical":SeverityEnum.critical,"High":SeverityEnum.high,"Medium":SeverityEnum.medium,"Low":SeverityEnum.low,"Negligible":SeverityEnum.info,"Unknown":SeverityEnum.info}
@@ -12,12 +12,12 @@ class SyftGrypeScanner(BaseScanner):
         if not image:raise ScannerSkipped("Нужен явный config.container_image; сетевой адрес не является software target")
         if len(image)>300 or not re.fullmatch(r"[A-Za-z0-9._/:@-]+",image):raise ScannerExecutionError("Недопустимый идентификатор container image")
         syft=await asyncio.create_subprocess_exec("syft",image,"-o","syft-json",stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
-        try:sbom,err=await asyncio.wait_for(syft.communicate(),timeout=1800)
-        except asyncio.TimeoutError:syft.kill();await syft.wait();raise ScannerExecutionError("Syft превысил лимит времени")
+        try:sbom,err=await communicate_cancellable(syft,timeout=1800,callback=self.cancellation_callback)
+        except asyncio.TimeoutError:raise ScannerExecutionError("Syft превысил лимит времени")
         if syft.returncode!=0:raise ScannerExecutionError(err.decode(errors="replace")[:1000])
         grype=await asyncio.create_subprocess_exec("grype","-o","json",stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
-        try:out,err=await asyncio.wait_for(grype.communicate(input=sbom),timeout=1800)
-        except asyncio.TimeoutError:grype.kill();await grype.wait();raise ScannerExecutionError("Grype превысил лимит времени")
+        try:out,err=await communicate_cancellable(grype,timeout=1800,callback=self.cancellation_callback,input_data=sbom)
+        except asyncio.TimeoutError:raise ScannerExecutionError("Grype превысил лимит времени")
         if grype.returncode not in (0,1):raise ScannerExecutionError(err.decode(errors="replace")[:1000])
         self.artifact_bytes=json.dumps({"sbom":json.loads(sbom),"vulnerabilities":json.loads(out)},ensure_ascii=False).encode()
         return await self.parse_output(out.decode(errors="replace"))

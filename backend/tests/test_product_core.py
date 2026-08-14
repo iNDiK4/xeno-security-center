@@ -1,5 +1,6 @@
 import unittest
 import asyncio
+import sys
 from datetime import datetime
 from app.models.finding import Finding, SeverityEnum
 from app.services.finding_ingestion import canonical_key, priority_for
@@ -13,6 +14,7 @@ from app.services.remediation import can_transition, default_due_at
 from app.scanners.naabu import NaabuScanner
 from app.scanners.httpx_probe import HttpxScanner
 from app.scanners.syft_grype import SyftGrypeScanner
+from app.scanners.base import communicate_cancellable,ScannerCancelled
 
 
 def finding(engine="nuclei", cves=None, title="TLS issue", risk=5.0):
@@ -81,6 +83,14 @@ class ProductCoreTests(unittest.TestCase):
         raw='{"matches":[{"vulnerability":{"id":"CVE-2026-9999","severity":"High","fix":{"versions":["2.0"]}},"artifact":{"name":"demo","version":"1.0"}}]}'
         rows=asyncio.run(SyftGrypeScanner().parse_output(raw))
         self.assertEqual(rows[0].cve_ids,["CVE-2026-9999"]);self.assertIn("2.0",rows[0].remediation)
+
+    def test_subprocess_is_terminated_on_operator_cancel(self):
+        async def scenario():
+            process=await asyncio.create_subprocess_exec(sys.executable,"-c","import time; time.sleep(30)",stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
+            async def cancelled(_progress,_external_id):return False
+            with self.assertRaises(ScannerCancelled):await communicate_cancellable(process,timeout=60,callback=cancelled,poll_seconds=.05)
+            self.assertIsNotNone(process.returncode)
+        asyncio.run(scenario())
 
 
 if __name__ == "__main__":

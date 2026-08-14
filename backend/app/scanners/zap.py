@@ -6,7 +6,7 @@ from typing import List
 
 import httpx
 
-from app.scanners.base import BaseScanner, ScannerExecutionError
+from app.scanners.base import BaseScanner, ScannerExecutionError, ScannerCancelled
 from app.config import settings
 from app.models.asset import Asset
 from app.models.finding import Finding, SeverityEnum
@@ -50,6 +50,8 @@ class ZAPScanner(BaseScanner):
                 spider=await client.get(f"{settings.ZAP_API_URL}/JSON/spider/action/scan/",params={**api,"url":target,"maxChildren":"20","recurse":"true"})
                 spider_id=spider.json().get("scan")
                 for _ in range(60):
+                    if self.cancellation_callback and await self.cancellation_callback(0,"") is False:
+                        raise ScannerCancelled("Задача отменена оператором")
                     spider_status=await client.get(f"{settings.ZAP_API_URL}/JSON/spider/view/status/",params={**api,"scanId":spider_id})
                     if spider_status.json().get("status")=="100": break
                     await asyncio.sleep(2)
@@ -61,6 +63,9 @@ class ZAPScanner(BaseScanner):
                 # Poll for completion
                 for _ in range(120):
                     await asyncio.sleep(5)
+                    if self.cancellation_callback and await self.cancellation_callback(0,scan_id) is False:
+                        await client.get(f"{settings.ZAP_API_URL}/JSON/ascan/action/stop/",params={**api,"scanId":scan_id})
+                        raise ScannerCancelled("Задача отменена оператором")
                     status = await client.get(
                         f"{settings.ZAP_API_URL}/JSON/ascan/view/status/", params={**api,"scanId": scan_id}
                     )
@@ -76,7 +81,7 @@ class ZAPScanner(BaseScanner):
                 self.artifact_extension="json";self.artifact_content_type="application/json"
                 for alert in alerts:
                     findings.extend(self._parse_alert(alert))
-        except ScannerExecutionError:
+        except (ScannerExecutionError,ScannerCancelled):
             raise
         except Exception as e:
             raise ScannerExecutionError(f"ZAP scan error: {e}") from e

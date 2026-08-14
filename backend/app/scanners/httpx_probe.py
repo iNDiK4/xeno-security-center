@@ -1,5 +1,5 @@
 import asyncio,json
-from app.scanners.base import BaseScanner,ScannerExecutionError
+from app.scanners.base import BaseScanner,ScannerExecutionError,communicate_cancellable
 from app.models.finding import Finding,SeverityEnum
 
 class HttpxScanner(BaseScanner):
@@ -9,8 +9,8 @@ class HttpxScanner(BaseScanner):
     async def scan(self,target,scan_type,config=None):
         self.reset_artifact();cfg=config or {};cmd=["pd-httpx","-u",target,"-json","-silent","-status-code","-title","-tech-detect","-web-server","-ip","-cname","-tls-probe","-follow-redirects","-timeout",str(min(int(cfg.get("httpx_timeout",10)),30)),"-retries","1"]
         proc=await asyncio.create_subprocess_exec(*cmd,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
-        try:out,err=await asyncio.wait_for(proc.communicate(),timeout=900)
-        except asyncio.TimeoutError:proc.kill();await proc.wait();raise ScannerExecutionError("httpx превысил лимит времени")
+        try:out,err=await communicate_cancellable(proc,timeout=900,callback=self.cancellation_callback)
+        except asyncio.TimeoutError:raise ScannerExecutionError("httpx превысил лимит времени")
         self.artifact_bytes=out
         if proc.returncode not in (0,1) and not out:raise ScannerExecutionError(err.decode(errors="replace")[:1000] or "httpx завершился с ошибкой")
         return await self.parse_output(out.decode(errors="replace"))
