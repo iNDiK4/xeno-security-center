@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { X, Loader, AlertTriangle, CheckCircle2, Radar, Server, Network, Globe, Bug, Rocket, History, CalendarClock } from 'lucide-react';
+import { api } from '@/lib/api';
 
 interface ScanModalProps {
   onClose: () => void;
@@ -102,18 +103,7 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
     setFieldError('');
     setSubmitting(true);
     try {
-      const res = await fetch('/api/scans', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target: target.trim(), scan_type: scanType, config: schedule ? { scheduled: true } : undefined }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        const detail = Array.isArray(data.detail)
-          ? data.detail.map((d: any) => d.msg).join('; ')
-          : data.detail;
-        throw new Error(detail || `Ошибка создания скана (${res.status})`);
-      }
+      await api.scans.create({ target: target.trim(), scan_type: scanType, config: schedule ? { scheduled: true } : undefined });
       saveRecentTarget(target.trim());
       onClose();
     } catch (err: any) {
