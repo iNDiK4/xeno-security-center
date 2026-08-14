@@ -39,7 +39,8 @@ class NmapScanner(BaseScanner):
     async def discover(self, target: str) -> List[Asset]:
         """Host discovery with ping sweep (-sn)."""
         assets = []
-        out = await _run_nmap(["-sn", "-oX", "-", target])
+        # Multi-probe discovery: ARP on local L2 plus ICMP and common TCP ports.
+        out = await _run_nmap(["-sn", "-n", "-PR", "-PE", "-PP", "-PS22,53,80,135,139,443,445,3389,8000,8080,25565", "-PA80,443,3389", "--reason", "-oX", "-", target], timeout=420)
         if not out:
             return assets
         try:
@@ -55,7 +56,9 @@ class NmapScanner(BaseScanner):
                 if not ip:
                     continue
                 hostname = ""
-                hostnames = host.get("hostnames", {}).get("hostname", [])
+                hostname_block = host.get("hostnames") or {}
+                if not isinstance(hostname_block, dict): hostname_block = {}
+                hostnames = hostname_block.get("hostname", [])
                 if isinstance(hostnames, dict):
                     hostnames = [hostnames]
                 for hn in hostnames:
@@ -68,10 +71,17 @@ class NmapScanner(BaseScanner):
                     for a in host["address"]:
                         if a.get("@addrtype") == "mac":
                             mac = a.get("@addr", "")
+                status = host.get("status", {}) or {}
+                vendor = ""
+                addresses = host.get("address", [])
+                if not isinstance(addresses, list): addresses = [addresses]
+                for a in addresses:
+                    if a.get("@addrtype") == "mac": vendor = a.get("@vendor", "")
                 assets.append(Asset(
                     ip_address=ip,
                     hostname=hostname,
                     mac_address=mac or None,
+                    tags={"discovery_reason": status.get("@reason", "unknown"), "vendor": vendor, "source": "nmap-multiprobe"},
                 ))
         except Exception as e:
             logger.error(f"Nmap discover parse error: {e}")
@@ -80,7 +90,7 @@ class NmapScanner(BaseScanner):
     async def fingerprint(self, target: str) -> List[Asset]:
         """Service/OS fingerprinting (-sV -O)."""
         assets = []
-        out = await _run_nmap(["-sV", "-O", "--osscan-guess", "-oX", "-", target])
+        out = await _run_nmap(["-Pn", "-sV", "-O", "--osscan-guess", "--top-ports", "1000", "--reason", "-oX", "-", target], timeout=900)
         if not out:
             return assets
         try:
@@ -110,7 +120,9 @@ class NmapScanner(BaseScanner):
                             os_cpe = oc["@cpe"]
                             break
                 hostname = ""
-                hostnames = host.get("hostnames", {}).get("hostname", [])
+                hostname_block = host.get("hostnames") or {}
+                if not isinstance(hostname_block, dict): hostname_block = {}
+                hostnames = hostname_block.get("hostname", [])
                 if isinstance(hostnames, dict):
                     hostnames = [hostnames]
                 for hn in hostnames:
@@ -122,12 +134,24 @@ class NmapScanner(BaseScanner):
                     for a in host["address"]:
                         if a.get("@addrtype") == "mac":
                             mac = a.get("@addr", "")
+                discovered_services = []
+                ports = host.get("ports", {}).get("port", [])
+                if isinstance(ports, dict): ports = [ports]
+                for p in ports:
+                    if (p.get("state", {}) or {}).get("@state") != "open": continue
+                    svc = p.get("service", {}) or {}
+                    discovered_services.append({
+                        "port": int(p.get("@portid", 0)), "protocol": p.get("@protocol", "tcp"),
+                        "service": svc.get("@name", "unknown"), "product": svc.get("@product"),
+                        "version": svc.get("@version"), "cpe": svc.get("@cpe")
+                    })
                 assets.append(Asset(
                     ip_address=ip,
                     hostname=hostname,
                     mac_address=mac or None,
                     os_guess=os_guess,
                     os_cpe=os_cpe,
+                    tags={"source": "nmap-fingerprint", "services": discovered_services},
                 ))
         except Exception as e:
             logger.error(f"Nmap fingerprint parse error: {e}")

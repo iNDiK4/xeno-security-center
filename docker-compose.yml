@@ -41,6 +41,21 @@ services:
       - .env
     environment:
       WORKER_REDIS_URL: redis://redis:6379/0
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  scheduler:
+    restart: unless-stopped
+    build: ./backend
+    command: python -m app.workers.scheduler
+    depends_on:
+      backend:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      WORKER_REDIS_URL: redis://redis:6379/0
 
   backup:
     restart: unless-stopped
@@ -56,6 +71,18 @@ services:
       - ./backups:/backups
     command: sh -c 'while true; do pg_dump -h postgres -U xeno -d xeno -Fc -f /backups/xeno-$$(date +%Y%m%d-%H%M).dump; find /backups -type f -name "*.dump" -mtime +14 -delete; sleep 86400; done'
 
+  detector:
+    restart: unless-stopped
+    build: ./backend
+    command: python -m app.workers.syslog_detector
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "192.168.3.86:5514:5514/udp"
+
   frontend:
     restart: unless-stopped
     build: ./frontend
@@ -65,7 +92,13 @@ services:
   scanner-worker:
     restart: unless-stopped
     build: ./backend
+    # A single worker thread owns the asyncio loop and asyncpg pool. Nmap itself
+    # performs parallel probing, while scans remain serialized and auditable.
     command: python -m dramatiq app.workers.scan_worker --processes 1 --threads 1
+    network_mode: host
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,6 +106,9 @@ services:
         condition: service_healthy
     env_file:
       - .env
+    environment:
+      WORKER_REDIS_URL: redis://127.0.0.1:6379/0
+      DATABASE_URL: postgresql+asyncpg://xeno:${POSTGRES_PASSWORD}@127.0.0.1:5432/xeno
 
   nginx:
     restart: unless-stopped

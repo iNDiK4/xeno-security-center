@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     NVD_API_KEY: str = ""
     ALLOWED_CIDRS: List[str] = ["192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"]
     JWT_SECRET: str = "change-this-to-random-string"
+    CREDENTIAL_ENCRYPTION_KEY: str = ""
+    EXTERNAL_SCAN_ENABLED: bool = False
+    DISCOVERY_CIDRS: List[str] = ["192.168.3.0/24"]
 
     class Config:
         env_file = ".env"

@@ -24,6 +24,11 @@ class AssetResponse(BaseModel):
     first_seen: datetime
     last_seen: datetime
     tags: Optional[dict] = None
+    device_type: str = "unknown"
+    approval_status: str = "unreviewed"
+    credential_status: str = "not_required"
+    is_new: bool = True
+    last_inventory_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 

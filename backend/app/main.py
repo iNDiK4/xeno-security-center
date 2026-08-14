@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.middleware.audit import AuditMiddleware
 
 from app.database import engine, Base
-from app.routers import scans, findings, assets, dashboard, ai, tools
+from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes
 
 
 @asynccontextmanager
@@ -32,6 +33,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(AuditMiddleware)
 
 app.include_router(scans.router)
 app.include_router(findings.router)
@@ -39,8 +41,21 @@ app.include_router(assets.router)
 app.include_router(dashboard.router)
 app.include_router(ai.router)
 app.include_router(tools.router)
+app.include_router(posture.router)
+app.include_router(reports.router)
+app.include_router(system.router)
+app.include_router(schedules.router)
+app.include_router(credentials.router)
+app.include_router(security_events.router)
+app.include_router(external_scopes.router)
 
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "ok", "service": "XENO Security", "version": "1.0.0"}
+    from sqlalchemy import text
+    from app.database import AsyncSessionLocal
+    try:
+        async with AsyncSessionLocal() as db: await db.execute(text("SELECT 1"))
+        database="ok"
+    except Exception: database="error"
+    return {"status": "ok" if database=="ok" else "degraded", "service": "XENO Security", "version": "1.2.0", "database":database}

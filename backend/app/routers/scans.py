@@ -1,5 +1,6 @@
 import ipaddress
 import uuid
+import socket
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func, update, delete
@@ -10,27 +11,37 @@ from app.models.scan import ScanJob, ScanTypeEnum, ScanStatusEnum
 from app.models.finding import Finding
 from app.schemas.scan import ScanCreate, ScanResponse, ScanListResponse
 from app.config import settings
+from app.models.external_scope import ExternalScope
 
 router = APIRouter(prefix="/api/scans", tags=["Сканирование"])
 
 
-def _is_target_allowed(target: str) -> bool:
-    """Check if target falls within allowed CIDR ranges."""
+def _is_private_target_allowed(target: str) -> bool:
+    """Require the complete IP/network target to fit an allowed CIDR."""
     try:
-        addr = ipaddress.ip_address(target.split("/")[0])
+        requested = ipaddress.ip_network(target, strict=False)
     except ValueError:
-        # Domain name — allow for web_scan
-        return True
+        return False
     for cidr in settings.ALLOWED_CIDRS:
-        if addr in ipaddress.ip_network(cidr, strict=False):
+        allowed=ipaddress.ip_network(cidr, strict=False)
+        if requested.subnet_of(allowed):
             return True
     return False
+
+async def _is_target_allowed(target:str,db:AsyncSession)->bool:
+    if _is_private_target_allowed(target):return True
+    scope=(await db.execute(select(ExternalScope).where(ExternalScope.target==target,ExternalScope.ownership_confirmed.is_(True),ExternalScope.enabled.is_(True)))).scalar_one_or_none()
+    if scope and settings.EXTERNAL_SCAN_ENABLED:return True
+    try:
+        addresses={r[4][0] for r in socket.getaddrinfo(target,None)}
+        return bool(addresses) and all(_is_private_target_allowed(ip) for ip in addresses)
+    except socket.gaierror:return False
 
 
 @router.post("", response_model=ScanResponse, status_code=201)
 async def create_scan(body: ScanCreate, db: AsyncSession = Depends(get_db)):
-    if not _is_target_allowed(body.target):
-        raise HTTPException(status_code=403, detail="Цель вне разрешённого диапазона CIDR")
+    if not await _is_target_allowed(body.target,db):
+        raise HTTPException(status_code=403, detail="Цель не входит во внутренние сети или подтверждённый внешний контур")
 
     job = ScanJob(target=body.target, scan_type=body.scan_type, config=body.config)
     db.add(job)

@@ -109,5 +109,13 @@ export const lookupCVE = (cve_id: string) => fetchApi(`/tools/cve/${cve_id}`);
 export const checkSSL = (domain: string) => fetchApi(`/tools/ssl-check`, { method: 'POST', body: { domain } });
 export const dnsLookup = (domain: string) => fetchApi(`/tools/dns`, { method: 'POST', body: { domain } });
 export const findSubdomains = (domain: string) => fetchApi(`/tools/subdomains`, { method: 'POST', body: { domain } });
+export const getCredentials = () => fetchApi<any[]>('/credentials');
+export const createCredential = (data:any) => fetchApi<any>('/credentials',{method:'POST',body:data});
+export const testCredential = (id:string) => fetchApi<any>(`/credentials/${id}/test`,{method:'POST'});
+export const deleteCredential = (id:string) => fetchApi<any>(`/credentials/${id}`,{method:'DELETE'});
+export const getSecurityEvents = () => fetchApi<any>('/security-events?page_size=100');
+export const getSchedules = () => fetchApi<any[]>('/schedules');
+export const createSchedule = (data:any) => fetchApi<any>('/schedules',{method:'POST',body:data});
+export const deleteSchedule = (id:string) => fetchApi<any>(`/schedules/${id}`,{method:'DELETE'});
 
-export const api = { ...dashboard, scans, findings, assets, ai, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains };
+export const api = { ...dashboard, scans, findings, assets, ai, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSecurityEvents, getSchedules, createSchedule, deleteSchedule };

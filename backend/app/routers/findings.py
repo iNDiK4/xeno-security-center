@@ -6,7 +6,8 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.finding import Finding, SeverityEnum
+from app.models.finding import Finding, SeverityEnum, FindingStatusEnum
+from pydantic import BaseModel
 from app.schemas.finding import (
     FindingResponse,
     FindingListResponse,
@@ -14,6 +15,12 @@ from app.schemas.finding import (
 )
 
 router = APIRouter(prefix="/api/findings", tags=["Уязвимости"])
+
+class FindingUpdate(BaseModel):
+    status: FindingStatusEnum | None = None
+    assignee: str | None = None
+    due_at: datetime | None = None
+    resolution_note: str | None = None
 
 
 @router.get("", response_model=FindingListResponse)
@@ -24,6 +31,7 @@ async def list_findings(
     severity: SeverityEnum | None = None,
     asset_id: uuid.UUID | None = None,
     scanner_engine: str | None = None,
+    status: FindingStatusEnum | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Finding).order_by(Finding.created_at.desc())
@@ -41,6 +49,9 @@ async def list_findings(
     if scanner_engine:
         query = query.where(Finding.scanner_engine == scanner_engine)
         count_q = count_q.where(Finding.scanner_engine == scanner_engine)
+    if status:
+        query = query.where(Finding.status == status)
+        count_q = count_q.where(Finding.status == status)
 
     total = (await db.execute(count_q)).scalar() or 0
     items = (await db.execute(query.offset((page - 1) * page_size).limit(page_size))).scalars().all()
@@ -53,6 +64,17 @@ async def get_finding(finding_id: uuid.UUID, db: AsyncSession = Depends(get_db))
     finding = (await db.execute(select(Finding).where(Finding.id == finding_id))).scalar_one_or_none()
     if not finding:
         raise HTTPException(status_code=404, detail="Находка не найдена")
+    return finding
+
+@router.patch("/{finding_id}", response_model=FindingResponse)
+async def update_finding(finding_id: uuid.UUID, body: FindingUpdate, db: AsyncSession = Depends(get_db)):
+    finding = (await db.execute(select(Finding).where(Finding.id == finding_id))).scalar_one_or_none()
+    if not finding:
+        raise HTTPException(status_code=404, detail="Находка не найдена")
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(finding, field, value)
+    finding.updated_at = datetime.utcnow()
+    await db.commit(); await db.refresh(finding)
     return finding
 
 

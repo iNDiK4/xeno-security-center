@@ -2,7 +2,7 @@ import uuid
 import enum
 from datetime import datetime
 
-from sqlalchemy import String, DateTime, Enum, UniqueConstraint
+from sqlalchemy import String, DateTime, Enum, UniqueConstraint, Boolean
 from sqlalchemy.dialects.postgresql import UUID, JSON
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,3 +32,8 @@ class Asset(Base):
     first_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     tags: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    device_type: Mapped[str] = mapped_column(String(50), default="unknown")
+    approval_status: Mapped[str] = mapped_column(String(30), default="unreviewed")
+    credential_status: Mapped[str] = mapped_column(String(30), default="not_required")
+    is_new: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_inventory_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

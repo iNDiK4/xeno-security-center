@@ -12,6 +12,8 @@ import {
   Settings,
   ShieldCheck,
   ChevronRight,
+  KeyRound,
+  CalendarClock,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -19,6 +21,8 @@ const NAV_ITEMS = [
   { href: '/assets', label: 'Активы', icon: Server },
   { href: '/findings', label: 'Уязвимости', icon: ShieldAlert },
   { href: '/scans', label: 'Сканирование', icon: Radar },
+  { href: '/access', label: 'Доверенный доступ', icon: KeyRound },
+  { href: '/schedules', label: 'Расписания', icon: CalendarClock },
   { href: '/monitoring', label: 'Мониторинг', icon: Activity },
   { href: '/reports', label: 'Отчёты', icon: FileText },
   { href: '/settings', label: 'Настройки', icon: Settings },

@@ -16,6 +16,14 @@ class SeverityEnum(str, enum.Enum):
     high = "high"
     critical = "critical"
 
+class FindingStatusEnum(str, enum.Enum):
+    new = "new"
+    confirmed = "confirmed"
+    in_progress = "in_progress"
+    accepted = "accepted"
+    resolved = "resolved"
+    verified = "verified"
+
 
 class Finding(Base):
     __tablename__ = "findings"
@@ -43,6 +51,15 @@ class Finding(Base):
     ai_explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
     ai_explanation_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    status: Mapped[FindingStatusEnum] = mapped_column(Enum(FindingStatusEnum, name="finding_status_enum"), default=FindingStatusEnum.new)
+    assignee: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    first_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    occurrence_count: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     scan = relationship("ScanJob", backref="findings")
     asset = relationship("Asset", backref="findings")

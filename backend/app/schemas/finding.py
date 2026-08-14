@@ -35,6 +35,15 @@ class FindingResponse(BaseModel):
     ai_explanation: Optional[str] = None
     ai_explanation_at: Optional[datetime] = None
     created_at: datetime
+    fingerprint: Optional[str] = None
+    status: str = "new"
+    assignee: Optional[str] = None
+    due_at: Optional[datetime] = None
+    resolution_note: Optional[str] = None
+    first_seen: Optional[datetime] = None
+    last_seen: Optional[datetime] = None
+    occurrence_count: int = 1
+    updated_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 
