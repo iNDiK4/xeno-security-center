@@ -102,7 +102,16 @@ export const assets = {
     return fetchApi<any>(`/assets${qs.toString() ? '?' + qs.toString() : ''}`);
   },
   get: (id: string) => fetchApi<any>(`/assets/${id}`),
+  inventory: (id: string) => fetchApi<any>(`/assets/${id}/inventory`),
+  sites: () => fetchApi<any[]>('/assets/taxonomy/sites'),
+  zones: () => fetchApi<any[]>('/assets/taxonomy/zones'),
+  updateContext: (id:string,data:any) => fetchApi<any>(`/assets/${id}/context`,{method:'PATCH',body:data}),
   delete: (id: string) => fetchApi(`/assets/${id}`, { method: 'DELETE' }),
+};
+
+export const exposureChanges = {
+  list: (days=30,severity='') => fetchApi<any>(`/exposure-changes?days=${days}${severity?`&severity=${severity}`:''}&page_size=200`),
+  summary: (days=30) => fetchApi<any>(`/exposure-changes/summary?days=${days}`),
 };
 
 // ── AI ──

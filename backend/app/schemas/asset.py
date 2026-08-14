@@ -35,6 +35,9 @@ class AssetResponse(BaseModel):
     environment: Optional[str] = None
     internet_exposed: bool = False
     identity_confidence: float = 0.5
+    site_id: Optional[uuid.UUID] = None
+    zone_id: Optional[uuid.UUID] = None
+    lifecycle_status: str = "active"
 
     model_config = {"from_attributes": True}
 

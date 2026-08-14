@@ -1,8 +1,10 @@
-"""Conservative multi-signal asset identity resolution."""
+"""Conservative multi-signal asset identity resolution and topology tracking."""
+import ipaddress
 from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.asset import Asset, AssetIdentity, AssetObservation
+from app.models.asset import (Asset, AssetIdentity, AssetObservation, AssetInterface,
+                              AssetAddress, ExposureChange)
 
 
 def _signals(ip: str | None, hostname: str | None, mac: str | None):
@@ -38,11 +40,52 @@ async def resolve_asset(db: AsyncSession, *, ip: str | None, hostname: str = "",
         asset = Asset(ip_address=ip or "unknown", hostname=hostname or "", mac_address=mac,
                       identity_confidence=max((x[2] for x in signals), default=0.3))
         db.add(asset); await db.flush()
+        db.add(ExposureChange(asset_id=asset.id, change_type="asset_discovered", severity="medium",
+                              field="asset", new_value=hostname or ip or "unknown", source=source,
+                              scan_id=scan_id, details={"ip": ip, "hostname": hostname, "mac": mac}))
     else:
-        if ip: asset.ip_address = ip
-        if hostname: asset.hostname = hostname
-        if mac: asset.mac_address = mac
+        if ip and asset.ip_address != ip:
+            db.add(ExposureChange(asset_id=asset.id, change_type="address_changed", severity="medium",
+                                  field="ip_address", old_value=asset.ip_address, new_value=ip,
+                                  source=source, scan_id=scan_id))
+            asset.ip_address = ip
+        if hostname and asset.hostname != hostname:
+            db.add(ExposureChange(asset_id=asset.id, change_type="identity_changed", severity="info",
+                                  field="hostname", old_value=asset.hostname, new_value=hostname,
+                                  source=source, scan_id=scan_id))
+            asset.hostname = hostname
+        if mac and asset.mac_address != mac:
+            db.add(ExposureChange(asset_id=asset.id, change_type="interface_changed", severity="medium",
+                                  field="mac_address", old_value=asset.mac_address, new_value=mac,
+                                  source=source, scan_id=scan_id))
+            asset.mac_address = mac
         asset.last_seen = datetime.utcnow()
+
+    interface = (await db.execute(select(AssetInterface).where(
+        AssetInterface.asset_id == asset.id, AssetInterface.name == "primary"))).scalar_one_or_none()
+    if interface is None:
+        interface = AssetInterface(asset_id=asset.id, name="primary", mac_address=mac)
+        db.add(interface); await db.flush()
+    elif mac:
+        interface.mac_address = mac
+    interface.last_seen = datetime.utcnow()
+    if ip:
+        address_type = "ipv6" if ":" in ip else "ipv4"
+        address = (await db.execute(select(AssetAddress).where(
+            AssetAddress.address == ip, AssetAddress.address_type == address_type))).scalar_one_or_none()
+        if address is None:
+            try: public = not ipaddress.ip_address(ip).is_private
+            except ValueError: public = False
+            address = AssetAddress(asset_id=asset.id, interface_id=interface.id, address=ip,
+                                   address_type=address_type, is_primary=True, is_public=public, source=source)
+            db.add(address)
+            if not created:
+                db.add(ExposureChange(asset_id=asset.id, change_type="address_added",
+                                      severity="high" if public else "info", field="address",
+                                      new_value=ip, source=source, scan_id=scan_id,
+                                      details={"public": public, "address_type": address_type}))
+        elif address.asset_id == asset.id:
+            address.last_seen = datetime.utcnow(); address.interface_id = interface.id
 
     for kind, value, confidence in signals:
         row = (await db.execute(select(AssetIdentity).where(

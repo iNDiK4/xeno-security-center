@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import AsyncSessionLocal, engine
 from app.models.scan import ScanJob, ScanStatusEnum, ScanTypeEnum, ScanEngineRun
-from app.models.asset import Asset
+from app.models.asset import Asset, AssetSoftware, ExposureChange
 from app.models.finding import Finding, FindingStatusEnum
 from app.models.service import NetworkService
 from app.models.security_event import SecurityEvent
@@ -76,7 +76,19 @@ async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", ma
         if not row:
             row = NetworkService(asset_id=asset.id, protocol=svc.get("protocol", "tcp"), port=svc.get("port"), service=svc.get("service", "unknown"))
             db.add(row)
+            db.add(ExposureChange(asset_id=asset.id, change_type="service_opened",
+                severity="high" if svc.get("port") in (21, 22, 23, 445, 2375, 3389, 5985) else "medium",
+                field="network_service", new_value=f'{svc.get("port")}/{svc.get("protocol", "tcp")}',
+                source=(tags or {}).get("source", "nmap"), scan_id=scan_id,
+                details={"service":svc.get("service"),"product":svc.get("product"),"version":svc.get("version")}))
         row.service = svc.get("service", "unknown"); row.product = svc.get("product"); row.version = svc.get("version"); row.cpe = svc.get("cpe"); row.last_seen = datetime.utcnow()
+        if svc.get("product"):
+            software = (await db.execute(select(AssetSoftware).where(AssetSoftware.asset_id==asset.id,
+                AssetSoftware.name==svc.get("product"), AssetSoftware.version==(svc.get("version") or "")))).scalar_one_or_none()
+            if software is None:
+                db.add(AssetSoftware(asset_id=asset.id,name=svc.get("product"),version=svc.get("version") or "",
+                    cpe=svc.get("cpe"),source=(tags or {}).get("source","nmap")))
+            else: software.last_seen=datetime.utcnow()
         if svc.get("port") in (22, 5985, 5986, 161):
             asset.credential_status = "requested"
         if svc.get("port") in (22, 80, 443, 445, 3389, 5985, 5986):

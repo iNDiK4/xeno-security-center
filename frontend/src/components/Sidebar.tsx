@@ -17,6 +17,7 @@ import {
   Globe2,
   Wrench,
   BookOpenCheck,
+  History,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { href: '/remediation', label: 'Устранение и SLA', icon: Wrench },
   { href: '/network', label: 'Карта сети', icon: Network },
   { href: '/assets', label: 'Активы', icon: Server },
+  { href: '/exposure-changes', label: 'Изменения поверхности', icon: History },
   { href: '/findings', label: 'Уязвимости', icon: ShieldAlert },
   { href: '/scans', label: 'Сканирование', icon: Radar },
   { href: '/access', label: 'Доверенный доступ', icon: KeyRound },
