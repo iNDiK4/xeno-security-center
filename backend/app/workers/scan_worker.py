@@ -85,7 +85,7 @@ async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", ma
     return asset
 
 
-@dramatiq.actor(max_retries=0, time_limit=3600000)
+@dramatiq.actor(max_retries=0, time_limit=7200000)
 def run_scan_task(scan_id_str: str):
     """Main scan worker task. Orchestrates the full scan pipeline."""
     _run_sync(_run_scan(scan_id_str))
