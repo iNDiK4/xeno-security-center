@@ -9,7 +9,7 @@ export default function AuthShell({children}:{children:React.ReactNode}){
  const [state,setState]=useState<'loading'|'setup'|'login'|'ready'>('loading'),[error,setError]=useState('');
  const [login,setLogin]=useState({username:'',password:'',otp:''});
  const [setup,setSetup]=useState({organization_name:'',admin_username:'admin',admin_password:'',confirm:'',discovery_cidrs:'192.168.3.0/24',timezone:'Europe/Moscow'});
- useEffect(()=>{api.auth.me().then(()=>setState('ready')).catch(()=>api.setup.status().then((x:any)=>setState(x.initialized?'login':'setup')).catch(()=>setState('login')))},[]);
+ useEffect(()=>{let active=true;const timeout=setTimeout(()=>active&&setState('login'),8000);api.auth.me().then(()=>active&&setState('ready')).catch(()=>api.setup.status().then((x:any)=>active&&setState(x.initialized?'login':'setup')).catch(()=>active&&setState('login'))).finally(()=>clearTimeout(timeout));return()=>{active=false;clearTimeout(timeout)}},[]);
  async function signIn(e:React.FormEvent){e.preventDefault();setError('');try{await api.auth.login(login.username,login.password,login.otp);setState('ready')}catch(e:any){setError(e.message||'Не удалось войти')}}
  async function initialize(e:React.FormEvent){e.preventDefault();setError('');if(setup.admin_password!==setup.confirm){setError('Пароли не совпадают');return}try{await api.setup.initialize({...setup,discovery_cidrs:setup.discovery_cidrs.split(/[,\n]/).map(x=>x.trim()).filter(Boolean)});setState('ready')}catch(e:any){setError(e.message||'Не удалось завершить настройку')}}
  if(state==='loading')return <div className="flex h-screen items-center justify-center bg-[#080c14] text-slate-400">Проверка защищённой сессии…</div>;
