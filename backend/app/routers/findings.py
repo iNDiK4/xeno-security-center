@@ -79,8 +79,6 @@ async def get_finding(finding_id: uuid.UUID, db: AsyncSession = Depends(get_db))
     finding = (await db.execute(select(Finding).where(Finding.id == finding_id))).scalar_one_or_none()
     if not finding:
         raise HTTPException(status_code=404, detail="Находка не найдена")
-    if body.status == FindingStatusEnum.accepted:
-        raise HTTPException(status_code=409, detail="Принятие риска выполняется только через согласованный запрос исключения")
     return finding
 
 @router.patch("/{finding_id}", response_model=FindingResponse)
@@ -88,6 +86,8 @@ async def update_finding(finding_id: uuid.UUID, body: FindingUpdate, request: Re
     finding = (await db.execute(select(Finding).where(Finding.id == finding_id))).scalar_one_or_none()
     if not finding:
         raise HTTPException(status_code=404, detail="Находка не найдена")
+    if body.status == FindingStatusEnum.accepted:
+        raise HTTPException(status_code=409, detail="Принятие риска выполняется только через согласованный запрос исключения")
     if body.status and not can_transition(finding.status.value, body.status.value):
         raise HTTPException(status_code=409, detail=f"Недопустимый переход {finding.status.value} → {body.status.value}")
     actor = request.state.user.username
