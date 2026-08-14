@@ -28,7 +28,7 @@ export const dashboard = {
 // ── Scans ──
 export const scans = {
   list: (params?: { page?: number; limit?: number }) =>
-    fetchApi<any>('/scans' + (params ? `?page=${params.page}&limit=${params.limit}` : '')),
+    fetchApi<any>('/scans' + (params ? `?page=${params.page}&page_size=${params.limit}` : '')),
   get: (id: string) => fetchApi<any>(`/scans/${id}`),
   create: (data: { target: string; scan_type: string; config?: any }) =>
     fetchApi<any>('/scans', { method: 'POST', body: data }),
@@ -45,7 +45,7 @@ export const findings = {
     if (params?.asset_id) qs.set('asset_id', params.asset_id);
     if (params?.scanner_engine) qs.set('scanner_engine', params.scanner_engine);
     if (params?.page) qs.set('page', String(params.page));
-    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.limit) qs.set('page_size', String(params.limit));
     return fetchApi<any>(`/findings${qs.toString() ? '?' + qs.toString() : ''}`);
   },
   get: (id: string) => fetchApi<any>(`/findings/${id}`),
@@ -60,7 +60,7 @@ export const assets = {
     const qs = new URLSearchParams();
     if (params?.search) qs.set('search', params.search);
     if (params?.page) qs.set('page', String(params.page));
-    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.limit) qs.set('page_size', String(params.limit));
     return fetchApi<any>(`/assets${qs.toString() ? '?' + qs.toString() : ''}`);
   },
   get: (id: string) => fetchApi<any>(`/assets/${id}`),

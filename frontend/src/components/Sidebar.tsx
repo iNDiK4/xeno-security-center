@@ -67,7 +67,7 @@ export default function Sidebar() {
           </div>
           <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[#6b7280]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e] animate-pulse" />
-            активен · 11 устройств
+            готов к заданиям
           </div>
         </div>
         <p className="text-[10px] text-[#4b5563] px-1">

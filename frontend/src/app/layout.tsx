@@ -36,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <span className="hidden sm:inline">
               Сеть: <span className="font-mono text-slate-300">192.168.3.0/24</span>
             </span>
-            <span className="ml-auto hidden lg:inline font-mono">XENO Security · Enterprise</span>
+            <span className="ml-auto hidden lg:inline font-mono">XENO Security · локальный контур</span>
           </footer>
         </QueryProvider>
       </body>
