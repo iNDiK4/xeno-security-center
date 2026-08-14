@@ -11,7 +11,7 @@ from app.security import digest
 
 PUBLIC_PATHS = {"/api/health", "/api/auth/login"}
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
-ADMIN_PREFIXES = ("/api/users", "/api/credentials", "/api/external-scopes", "/api/ai/configure")
+ADMIN_PREFIXES = ("/api/users", "/api/credentials", "/api/external-scopes", "/api/ai/configure", "/api/intelligence/bdu")
 
 
 class AuthMiddleware(BaseHTTPMiddleware):

@@ -22,6 +22,42 @@ CACHE_TTL = timedelta(hours=24)
 def _parse_nvd_datetime(value: str | None) -> datetime | None:
     if not value:
         return None
+
+
+def _best_cvss(metrics: dict) -> tuple[float, str, str] | None:
+    """Prefer CVSS v4, then 3.1/3.0/2 while preserving the scoring version."""
+    for key, version in (("cvssMetricV40", "4.0"), ("cvssMetricV31", "3.1"),
+                         ("cvssMetricV30", "3.0"), ("cvssMetricV2", "2.0")):
+        values = metrics.get(key) or []
+        if values:
+            data = values[0].get("cvssData") or {}
+            return float(data.get("baseScore") or 0), data.get("vectorString") or "", version
+    return None
+
+
+def _apply_nvd_record(detail: CVEDetail, cve: dict) -> None:
+    best = _best_cvss(cve.get("metrics") or {})
+    if best:
+        detail.cvss_score, detail.cvss_vector, detail.cvss_version = best
+    descriptions = cve.get("descriptions") or []
+    detail.description = next((d.get("value", "") for d in descriptions if d.get("lang") == "en"), "")
+    detail.published_at = _parse_nvd_datetime(cve.get("published"))
+    detail.modified_at = _parse_nvd_datetime(cve.get("lastModified"))
+    detail.references = [r.get("url") for r in cve.get("references", []) if r.get("url")]
+    detail.source_metadata = {**(detail.source_metadata or {}), "nvd_status": cve.get("vulnStatus"), "nvd_source": cve.get("sourceIdentifier")}
+
+
+def _apply_epss_record(detail: CVEDetail, record: dict) -> None:
+    detail.epss_score = float(record.get("epss") or 0)
+    detail.epss_percentile = float(record.get("percentile") or 0)
+
+
+def _apply_kev_record(detail: CVEDetail, record: dict) -> None:
+    detail.kev_active = True
+    detail.kev_date_added = _parse_nvd_datetime(record.get("dateAdded"))
+    detail.kev_due_date = _parse_nvd_datetime(record.get("dueDate"))
+    detail.kev_required_action = record.get("requiredAction")
+    detail.known_ransomware_use = record.get("knownRansomwareCampaignUse")
     try:
         return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
     except (TypeError, ValueError):
@@ -67,7 +103,18 @@ def _apply_cached(finding: Finding, cached: CVEDetail):
         finding.kev_active = True
 
 
-async def _fetch_cve_detail(cve_id: str) -> CVEDetail | None:
+async def fetch_kev_index() -> dict[str, dict]:
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.get(KEV_BASE)
+            response.raise_for_status()
+            return {row.get("cveID"): row for row in response.json().get("vulnerabilities", []) if row.get("cveID")}
+    except Exception as exc:
+        logger.error("KEV catalog fetch error: %s", exc)
+        return {}
+
+
+async def _fetch_cve_detail(cve_id: str, kev_index: dict[str, dict] | None = None) -> CVEDetail | None:
     detail = CVEDetail(cve_id=cve_id)
 
     # Fetch from NVD
@@ -82,32 +129,7 @@ async def _fetch_cve_detail(cve_id: str) -> CVEDetail | None:
                 vulns = data.get("vulnerabilities", [])
                 if vulns:
                     cve = vulns[0].get("cve", {})
-                    metrics = cve.get("metrics", {})
-                    # CVSS v3.1
-                    cvss31 = metrics.get("cvssMetricV31", [])
-                    if cvss31:
-                        m = cvss31[0].get("cvssData", {})
-                        detail.cvss_score = m.get("baseScore", 0.0)
-                        detail.cvss_vector = m.get("vectorString", "")
-                    elif metrics.get("cvssMetricV30", []):
-                        m = metrics["cvssMetricV30"][0].get("cvssData", {})
-                        detail.cvss_score = m.get("baseScore", 0.0)
-                        detail.cvss_vector = m.get("vectorString", "")
-                    elif metrics.get("cvssMetricV2", []):
-                        m = metrics["cvssMetricV2"][0].get("cvssData", {})
-                        detail.cvss_score = m.get("baseScore", 0.0)
-                        detail.cvss_vector = m.get("vectorString", "")
-
-                    # Description
-                    descs = cve.get("descriptions", [])
-                    for d in descs:
-                        if d.get("lang") == "en":
-                            detail.description = d.get("value", "")
-                            break
-
-                    detail.published_at = _parse_nvd_datetime(cve.get("published"))
-                    detail.modified_at = _parse_nvd_datetime(cve.get("lastModified"))
-                    detail.references = [r.get("url") for r in cve.get("references", [])]
+                    _apply_nvd_record(detail, cve)
     except Exception as e:
         logger.error(f"NVD fetch error for {cve_id}: {e}")
 
@@ -119,22 +141,26 @@ async def _fetch_cve_detail(cve_id: str) -> CVEDetail | None:
                 data = resp.json()
                 epss_data = data.get("data", [])
                 if epss_data:
-                    detail.epss_score = float(epss_data[0].get("epss", 0.0))
+                    _apply_epss_record(detail, epss_data[0])
     except Exception as e:
         logger.error(f"EPSS fetch error for {cve_id}: {e}")
 
-    # Check CISA KEV
-    try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            resp = await client.get(KEV_BASE)
-            if resp.status_code == 200:
-                data = resp.json()
-                for vuln in data.get("vulnerabilities", []):
-                    if vuln.get("cveID", "") == cve_id:
-                        detail.kev_active = True
-                        break
-    except Exception as e:
-        logger.error(f"KEV fetch error: {e}")
+    # Check CISA KEV. Batch refresh passes a pre-fetched catalog to avoid
+    # downloading the full feed once per CVE.
+    if kev_index is not None:
+        if cve_id in kev_index: _apply_kev_record(detail, kev_index[cve_id])
+    else:
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                resp = await client.get(KEV_BASE)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    for vuln in data.get("vulnerabilities", []):
+                        if vuln.get("cveID", "") == cve_id:
+                            _apply_kev_record(detail, vuln)
+                            break
+        except Exception as e:
+            logger.error(f"KEV fetch error: {e}")
 
     detail.fetched_at = datetime.utcnow()
     return detail

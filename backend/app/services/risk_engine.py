@@ -64,4 +64,14 @@ def calculate_risk(finding: Finding, asset: Asset | None = None) -> float:
 
     # Scale to 0-10 and apply scanner confidence
     risk_score = round(raw * 10.0 * finding.scanner_confidence, 2)
+    finding.risk_factors = {
+        "model": "XENO Priority Score v1",
+        "severity": {"value": round(cvss_norm, 3), "weight": W_CVSS},
+        "threat_likelihood": {"value": round(epss, 5), "weight": W_EPSS},
+        "known_exploitation": {"value": kev, "weight": W_KEV},
+        "exposure": {"value": exposure, "weight": W_EXPOSURE},
+        "business_criticality": {"value": asset_crit, "weight": W_ASSET},
+        "detection_confidence": round(finding.scanner_confidence, 3),
+        "score": risk_score,
+    }
     return risk_score

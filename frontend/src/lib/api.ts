@@ -26,6 +26,21 @@ export const auth = {
   logout: () => fetchApi('/auth/logout', { method: 'POST' }),
 };
 
+async function uploadBdu(file: File) {
+  const csrf = document.cookie.split('; ').find(v => v.startsWith('xeno_csrf='))?.split('=')[1] || '';
+  const form = new FormData(); form.append('file', file);
+  const res = await fetch('/api/intelligence/bdu/import', { method:'POST', credentials:'same-origin', headers:{'X-CSRF-Token':decodeURIComponent(csrf)}, body:form });
+  if (!res.ok) { const err=await res.json().catch(()=>({detail:res.statusText})); throw new Error(err.detail); }
+  return res.json();
+}
+
+export const intelligence = {
+  list: (search='') => fetchApi<any>(`/intelligence?search=${encodeURIComponent(search)}&page_size=100`),
+  status: () => fetchApi<any>('/intelligence/status'),
+  refresh: () => fetchApi<any>('/intelligence/refresh?limit=100', { method:'POST' }),
+  uploadBdu,
+};
+
 // ── Dashboard ──
 export const dashboard = {
   getSummary: () => fetchApi<{ total_assets: number; total_findings: number; average_risk_score: number; risk_distribution: Record<string, number>; recent_scans: any[] }>('/dashboard/summary'),

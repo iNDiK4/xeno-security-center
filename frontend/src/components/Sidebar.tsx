@@ -16,9 +16,11 @@ import {
   CalendarClock,
   Globe2,
   Wrench,
+  BookOpenCheck,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
+  { href: '/intelligence', label: 'Vulnerability Intelligence', icon: BookOpenCheck },
   { href: '/remediation', label: 'Устранение и SLA', icon: Wrench },
   { href: '/network', label: 'Карта сети', icon: Network },
   { href: '/assets', label: 'Активы', icon: Server },

@@ -30,6 +30,7 @@ class FindingResponse(BaseModel):
     scanner_engine: str
     scanner_confidence: float
     risk_score: Optional[float] = None
+    risk_factors: Optional[dict] = None
     evidence: Optional[str] = None
     remediation: Optional[str] = None
     ai_explanation: Optional[str] = None

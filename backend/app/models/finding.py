@@ -48,6 +48,7 @@ class Finding(Base):
     scanner_engine: Mapped[str] = mapped_column(String(50), default="")
     scanner_confidence: Mapped[float] = mapped_column(Float, default=0.8)
     risk_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    risk_factors: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     remediation: Mapped[str | None] = mapped_column(Text, nullable=True)
     ai_explanation: Mapped[str | None] = mapped_column(Text, nullable=True)

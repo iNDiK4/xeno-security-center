@@ -1,7 +1,10 @@
 import unittest
 from app.models.finding import Finding, SeverityEnum
 from app.services.finding_ingestion import canonical_key, priority_for
-from app.services.cve_enrichment import _parse_nvd_datetime
+from app.services.cve_enrichment import _parse_nvd_datetime, _best_cvss, _apply_epss_record, _apply_kev_record
+from app.services.bdu_import import parse_bdu_export
+from app.models.cve_cache import CVEDetail
+from app.services.risk_engine import calculate_risk
 from app.services.remediation import can_transition, default_due_at
 
 
@@ -35,6 +38,26 @@ class ProductCoreTests(unittest.TestCase):
         self.assertFalse(can_transition("verified", "new"))
         start = _parse_nvd_datetime("2026-08-15T00:00:00Z")
         self.assertEqual((default_due_at("critical", start) - start).days, 1)
+
+    def test_cvss_v4_and_threat_metadata(self):
+        metrics={"cvssMetricV31":[{"cvssData":{"baseScore":7.5,"vectorString":"CVSS:3.1/x"}}],"cvssMetricV40":[{"cvssData":{"baseScore":8.8,"vectorString":"CVSS:4.0/x"}}]}
+        self.assertEqual(_best_cvss(metrics),(8.8,"CVSS:4.0/x","4.0"))
+        detail=CVEDetail(cve_id="CVE-2026-12345")
+        _apply_epss_record(detail,{"epss":"0.42","percentile":"0.91"})
+        _apply_kev_record(detail,{"dateAdded":"2026-08-01","dueDate":"2026-08-20","requiredAction":"Patch","knownRansomwareCampaignUse":"Known"})
+        self.assertEqual(detail.epss_percentile,.91); self.assertTrue(detail.kev_active)
+
+    def test_bdu_csv_import(self):
+        data="Идентификатор БДУ;CVE;Описание уязвимости;Способ устранения\nBDU:2026-00001;CVE-2026-12345;Тест;Установить обновление\n".encode("utf-8")
+        rows=parse_bdu_export(data,"bdu.csv")
+        self.assertEqual(rows[0]["bdu_id"],"BDU:2026-00001")
+        self.assertEqual(rows[0]["cve_id"],"CVE-2026-12345")
+
+    def test_priority_score_is_explainable(self):
+        sample=finding(risk=0); sample.cvss_score=8.0; sample.epss_score=.4; sample.kev_active=True
+        score=calculate_risk(sample)
+        self.assertEqual(score,sample.risk_factors["score"])
+        self.assertIn("business_criticality",sample.risk_factors)
 
 
 if __name__ == "__main__":
