@@ -6,7 +6,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.finding import Finding, SeverityEnum, FindingStatusEnum
+from app.models.finding import Finding, SeverityEnum, FindingStatusEnum, FindingHistory
 from pydantic import BaseModel
 from app.schemas.finding import (
     FindingResponse,
@@ -21,6 +21,9 @@ class FindingUpdate(BaseModel):
     assignee: str | None = None
     due_at: datetime | None = None
     resolution_note: str | None = None
+    accepted_until: datetime | None = None
+    accepted_reason: str | None = None
+    accepted_by: str | None = None
 
 
 @router.get("", response_model=FindingListResponse)
@@ -73,7 +76,11 @@ async def update_finding(finding_id: uuid.UUID, body: FindingUpdate, db: AsyncSe
         raise HTTPException(status_code=404, detail="Находка не найдена")
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(finding, field, value)
+    if body.status == FindingStatusEnum.accepted and not (body.accepted_reason and body.accepted_by and body.accepted_until):
+        raise HTTPException(status_code=422, detail="Для принятия риска обязательны причина, оператор и срок действия")
     finding.updated_at = datetime.utcnow()
+    db.add(FindingHistory(finding_id=finding.id, event="updated", actor=body.accepted_by or "operator",
+        details=body.model_dump(mode="json", exclude_unset=True)))
     await db.commit(); await db.refresh(finding)
     return finding
 

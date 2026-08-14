@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import AsyncSessionLocal, engine
-from app.models.scan import ScanJob, ScanStatusEnum, ScanTypeEnum
+from app.models.scan import ScanJob, ScanStatusEnum, ScanTypeEnum, ScanEngineRun
 from app.models.asset import Asset
 from app.models.finding import Finding, FindingStatusEnum
 from app.models.service import NetworkService
@@ -18,6 +18,8 @@ from app.models.security_event import SecurityEvent
 from app.scanners.registry import registry
 from app.services.risk_engine import calculate_risk
 from app.services.cve_enrichment import enrich_finding
+from app.services.asset_resolver import resolve_asset
+from app.services.finding_ingestion import ingest_finding
 
 logger = logging.getLogger("scan_worker")
 
@@ -44,15 +46,11 @@ def _run_sync(coro):
 
 
 async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", mac: str = None,
-                               os_guess: str = None, os_cpe: str = None, tags: dict = None) -> Asset:
-    q = select(Asset).where(Asset.ip_address == ip)
-    asset = (await db.execute(q)).scalar_one_or_none()
-    if not asset:
-        asset = Asset(ip_address=ip, hostname=hostname or "", mac_address=mac,
-                      os_guess=os_guess, os_cpe=os_cpe, tags=tags)
-        db.add(asset)
-        await db.commit()
-        await db.refresh(asset)
+                               os_guess: str = None, os_cpe: str = None, tags: dict = None,
+                               scan_id=None) -> Asset:
+    asset, created = await resolve_asset(db, ip=ip, hostname=hostname, mac=mac,
+        source=(tags or {}).get("source", "discovery"), scan_id=scan_id, payload=tags)
+    if created:
         db.add(SecurityEvent(event_type="new_asset", severity="medium", source_ip=ip,
             target=ip, title=f"Новое устройство в сети: {hostname or ip}",
             description="Устройство обнаружено впервые и ожидает классификации владельцем.",
@@ -69,7 +67,9 @@ async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", ma
         if tags:
             asset.tags = {**(asset.tags or {}), **tags}
         asset.last_seen = datetime.utcnow()
-        await db.commit()
+    asset.os_guess = os_guess or asset.os_guess
+    asset.os_cpe = os_cpe or asset.os_cpe
+    asset.tags = {**(asset.tags or {}), **(tags or {})}
     for svc in (tags or {}).get("services", []):
         qsvc = select(NetworkService).where(NetworkService.asset_id == asset.id, NetworkService.protocol == svc.get("protocol", "tcp"), NetworkService.port == svc.get("port"))
         row = (await db.execute(qsvc)).scalar_one_or_none()
@@ -102,6 +102,8 @@ async def _run_scan(scan_id_str: str):
 
         job.status = ScanStatusEnum.running
         job.started_at = datetime.utcnow()
+        job.progress = 1
+        job.phase = "initializing"
         await db.commit()
 
         try:
@@ -117,7 +119,7 @@ async def _run_scan(scan_id_str: str):
                         assets = await scanner.discover(job.target)
                         for asset in assets:
                             await _get_or_create_asset(db, asset.ip_address, asset.hostname,
-                                                       asset.mac_address, tags=asset.tags)
+                                                       asset.mac_address, tags=asset.tags, scan_id=scan_id)
                         await db.commit()
                         break
 
@@ -129,12 +131,13 @@ async def _run_scan(scan_id_str: str):
                         assets = await scanner.fingerprint(job.target)
                         for asset in assets:
                             await _get_or_create_asset(db, asset.ip_address, asset.hostname,
-                                                       asset.mac_address, asset.os_guess, asset.os_cpe, asset.tags)
+                                                       asset.mac_address, asset.os_guess, asset.os_cpe, asset.tags, scan_id=scan_id)
                         await db.commit()
                         break
 
             # 5. Run vulnerability scanners
-            for scanner in scanners:
+            engine_failures = []
+            for index, scanner in enumerate(scanners):
                 # Discovery and fingerprinting already run their dedicated, bounded
                 # Nmap phases above. Do not follow them with the expensive NSE
                 # vulnerability sweep (ports 1-10000).
@@ -142,8 +145,18 @@ async def _run_scan(scan_id_str: str):
                     ScanTypeEnum.discovery, ScanTypeEnum.fingerprint
                 ):
                     continue
-                findings = await scanner.scan(job.target, job.scan_type.value, job.config)
-                all_findings.extend(findings)
+                run = ScanEngineRun(scan_id=scan_id, engine=scanner.name, status="running", progress=5, started_at=datetime.utcnow())
+                db.add(run); job.phase = f"scanning:{scanner.name}"; job.progress = 20 + int(index / max(len(scanners), 1) * 55); await db.commit()
+                try:
+                    findings = await scanner.scan(job.target, job.scan_type.value, job.config)
+                    all_findings.extend(findings)
+                    run.status = "completed"; run.progress = 100; run.findings_count = len(findings)
+                except Exception as engine_error:
+                    logger.exception("Secondary engine %s failed", scanner.name)
+                    run.status = "failed"; run.error_message = str(engine_error)[:2000]
+                    engine_failures.append(scanner.name)
+                finally:
+                    run.completed_at = datetime.utcnow(); await db.commit()
 
             # 6. Normalize, enrich, calculate risk, store
             for finding in all_findings:
@@ -171,21 +184,7 @@ async def _run_scan(scan_id_str: str):
                     )).scalar_one_or_none()
                 finding.risk_score = calculate_risk(finding, asset_for_risk)
 
-                identity = "|".join([str(finding.asset_id or job.target), finding.scanner_engine or "", finding.title, ",".join(sorted(finding.cve_ids or []))])
-                finding.fingerprint = hashlib.sha256(identity.encode("utf-8")).hexdigest()
-                existing = (await db.execute(select(Finding).where(
-                    Finding.fingerprint == finding.fingerprint,
-                    Finding.status.notin_([FindingStatusEnum.resolved, FindingStatusEnum.verified])
-                ).order_by(Finding.last_seen.desc()))).scalars().first()
-                if existing:
-                    existing.last_seen = datetime.utcnow()
-                    existing.occurrence_count += 1
-                    existing.risk_score = finding.risk_score
-                    existing.evidence = finding.evidence or existing.evidence
-                    existing.scan_id = scan_id
-                else:
-                    finding.first_seen = finding.last_seen = datetime.utcnow()
-                    db.add(finding)
+                await ingest_finding(db, finding, scan_id=scan_id, target=job.target)
 
             await db.commit()
 
@@ -193,6 +192,11 @@ async def _run_scan(scan_id_str: str):
             job.status = ScanStatusEnum.completed
             job.completed_at = datetime.utcnow()
             job.findings_count = len(all_findings)
+            job.progress = 100
+            job.phase = "completed"
+            job.degraded = bool(engine_failures)
+            if engine_failures:
+                job.error_message = "Частичный результат: сбой движков " + ", ".join(engine_failures)
             await db.commit()
 
             logger.info(f"Scan {scan_id} completed with {len(all_findings)} findings")

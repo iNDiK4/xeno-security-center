@@ -40,6 +40,9 @@ class ScanResponse(BaseModel):
     error_message: Optional[str] = None
     config: Optional[dict] = None
     findings_count: int
+    progress: int = 0
+    phase: Optional[str] = None
+    degraded: bool = False
 
     model_config = {"from_attributes": True}
 

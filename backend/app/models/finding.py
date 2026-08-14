@@ -23,6 +23,8 @@ class FindingStatusEnum(str, enum.Enum):
     accepted = "accepted"
     resolved = "resolved"
     verified = "verified"
+    fixed = "fixed"
+    resurfaced = "resurfaced"
 
 
 class Finding(Base):
@@ -60,6 +62,37 @@ class Finding(Base):
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     occurrence_count: Mapped[int] = mapped_column(Integer, default=1)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    verification_status: Mapped[str] = mapped_column(String(30), default="unverified")
+    priority: Mapped[str] = mapped_column(String(4), default="P4")
+    canonical_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    source_count: Mapped[int] = mapped_column(Integer, default=1)
+    accepted_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    accepted_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    accepted_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     scan = relationship("ScanJob", backref="findings")
     asset = relationship("Asset", backref="findings")
+
+
+class FindingSource(Base):
+    __tablename__ = "finding_sources"
+    __table_args__ = (UniqueConstraint("finding_id", "engine", "external_id", name="uq_finding_source"),)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    finding_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("findings.id", ondelete="CASCADE"), index=True)
+    scan_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("scan_jobs.id", ondelete="SET NULL"), nullable=True)
+    engine: Mapped[str] = mapped_column(String(50), index=True)
+    external_id: Mapped[str] = mapped_column(String(255), default="")
+    confidence: Mapped[float] = mapped_column(Float, default=0.5)
+    quality_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    raw_evidence: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class FindingHistory(Base):
+    __tablename__ = "finding_history"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    finding_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("findings.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str] = mapped_column(String(40), index=True)
+    actor: Mapped[str] = mapped_column(String(255), default="system")
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)

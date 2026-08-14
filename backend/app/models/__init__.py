@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-from app.models.asset import Asset
-from app.models.scan import ScanJob
-from app.models.finding import Finding
+from app.models.asset import Asset, AssetIdentity, AssetObservation
+from app.models.scan import ScanJob, ScanEngineRun
+from app.models.finding import Finding, FindingSource, FindingHistory
 from app.models.cve_cache import CVEDetail
 
-__all__ = ["Asset", "ScanJob", "Finding", "CVEDetail"]
+__all__ = ["Asset", "AssetIdentity", "AssetObservation", "ScanJob", "ScanEngineRun", "Finding", "FindingSource", "FindingHistory", "CVEDetail"]
 from app.models.service import NetworkService
 from app.models.schedule import ScanSchedule
 from app.models.credential import Credential

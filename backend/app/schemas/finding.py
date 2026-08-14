@@ -44,6 +44,13 @@ class FindingResponse(BaseModel):
     last_seen: Optional[datetime] = None
     occurrence_count: int = 1
     updated_at: Optional[datetime] = None
+    verification_status: str = "unverified"
+    priority: str = "P4"
+    canonical_key: Optional[str] = None
+    source_count: int = 1
+    accepted_until: Optional[datetime] = None
+    accepted_reason: Optional[str] = None
+    accepted_by: Optional[str] = None
 
     model_config = {"from_attributes": True}
 

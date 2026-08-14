@@ -29,6 +29,12 @@ class AssetResponse(BaseModel):
     credential_status: str = "not_required"
     is_new: bool = True
     last_inventory_at: Optional[datetime] = None
+    display_name: Optional[str] = None
+    owner: Optional[str] = None
+    business_unit: Optional[str] = None
+    environment: Optional[str] = None
+    internet_exposed: bool = False
+    identity_confidence: float = 0.5
 
     model_config = {"from_attributes": True}
 
