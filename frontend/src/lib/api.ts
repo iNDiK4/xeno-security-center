@@ -133,6 +133,13 @@ export const notifications = {
   deliveries: (status='') => fetchApi<any[]>(`/notifications/deliveries${status?`?status=${status}`:''}`),
   retry: (id:string) => fetchApi<any>(`/notifications/deliveries/${id}/retry`,{method:'POST'}),
 };
+export const remediation = {
+  projects: () => fetchApi<any[]>('/remediation/projects'),
+  project: (id:string) => fetchApi<any>(`/remediation/projects/${id}`),
+  createProject: (data:any) => fetchApi<any>('/remediation/projects',{method:'POST',body:data}),
+  updateProject: (id:string,data:any) => fetchApi<any>(`/remediation/projects/${id}`,{method:'PATCH',body:data}),
+  addFindings: (id:string,finding_ids:string[]) => fetchApi<any>(`/remediation/projects/${id}/findings`,{method:'POST',body:{finding_ids}}),
+};
 
 // ── AI ──
 export const ai = {
@@ -189,4 +196,4 @@ export const getSchedules = () => fetchApi<any[]>('/schedules');
 export const createSchedule = (data:any) => fetchApi<any>('/schedules',{method:'POST',body:data});
 export const deleteSchedule = (id:string) => fetchApi<any>(`/schedules/${id}`,{method:'DELETE'});
 
-export const api = { ...dashboard, scans, findings, assets, ai, auth, setup, notifications, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };
+export const api = { ...dashboard, scans, findings, assets, ai, auth, setup, notifications, remediation, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };

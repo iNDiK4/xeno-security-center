@@ -7,7 +7,7 @@ from app.middleware.audit import AuditMiddleware
 from app.middleware.auth import AuthMiddleware
 
 from app.database import engine, Base
-from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone, auth, users, intelligence, tokens, audit, exposure_changes, notifications, setup
+from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone, auth, users, intelligence, tokens, audit, exposure_changes, notifications, setup, remediation
 from app.security import bootstrap_admin
 
 
@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="XENO Security",
     description="Коммерческий сканер безопасности локальной инфраструктуры",
-    version="1.0.0",
+    version="1.3.0",
     lifespan=lifespan,
 )
 
@@ -61,6 +61,7 @@ app.include_router(audit.router)
 app.include_router(exposure_changes.router)
 app.include_router(notifications.router)
 app.include_router(setup.router)
+app.include_router(remediation.router)
 
 
 @app.get("/api/health")
@@ -71,4 +72,4 @@ async def health_check():
         async with AsyncSessionLocal() as db: await db.execute(text("SELECT 1"))
         database="ok"
     except Exception: database="error"
-    return {"status": "ok" if database=="ok" else "degraded", "service": "XENO Security", "version": "1.2.0", "database":database}
+    return {"status": "ok" if database=="ok" else "degraded", "service": "XENO Security", "version": "1.3.0", "database":database}
