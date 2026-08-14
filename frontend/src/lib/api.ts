@@ -116,6 +116,19 @@ export const exposureChanges = {
   summary: (days=30) => fetchApi<any>(`/exposure-changes/summary?days=${days}`),
 };
 
+export const notifications = {
+  overview: () => fetchApi<any>('/notifications/overview'),
+  channels: () => fetchApi<any[]>('/notifications/channels'),
+  createChannel: (data:any) => fetchApi<any>('/notifications/channels',{method:'POST',body:data}),
+  deleteChannel: (id:string) => fetchApi<any>(`/notifications/channels/${id}`,{method:'DELETE'}),
+  testChannel: (id:string) => fetchApi<any>(`/notifications/channels/${id}/test`,{method:'POST'}),
+  rules: () => fetchApi<any[]>('/notifications/rules'),
+  createRule: (data:any) => fetchApi<any>('/notifications/rules',{method:'POST',body:data}),
+  deleteRule: (id:string) => fetchApi<any>(`/notifications/rules/${id}`,{method:'DELETE'}),
+  deliveries: (status='') => fetchApi<any[]>(`/notifications/deliveries${status?`?status=${status}`:''}`),
+  retry: (id:string) => fetchApi<any>(`/notifications/deliveries/${id}/retry`,{method:'POST'}),
+};
+
 // ── AI ──
 export const ai = {
   explain: (findingData: any) => fetchApi<any>('/ai/explain', { method: 'POST', body: findingData }),
@@ -171,4 +184,4 @@ export const getSchedules = () => fetchApi<any[]>('/schedules');
 export const createSchedule = (data:any) => fetchApi<any>('/schedules',{method:'POST',body:data});
 export const deleteSchedule = (id:string) => fetchApi<any>(`/schedules/${id}`,{method:'DELETE'});
 
-export const api = { ...dashboard, scans, findings, assets, ai, auth, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };
+export const api = { ...dashboard, scans, findings, assets, ai, auth, notifications, listAssets, listFindings, listScans, getFinding, getScan, getAsset, createScan, explainFinding, getDashboardSummary, getRiskTrend, getTopVulnerable, configureAI, getAIModels, quickPortScan, lookupCVE, checkSSL, dnsLookup, findSubdomains, getCredentials, createCredential, testCredential, deleteCredential, getSshHostKey, getSecurityEvents, getExternalScopes, createExternalScope, confirmExternalScope, getSchedules, createSchedule, deleteSchedule };

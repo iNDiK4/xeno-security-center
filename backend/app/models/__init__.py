@@ -13,3 +13,4 @@ from app.models.security_event import SecurityEvent
 from app.models.external_scope import ExternalScope
 from app.models.audit_log import AuditLog
 from app.models.user import User, UserSession, ApiToken, LoginAttempt
+from app.models.notification import NotificationChannel, NotificationRule, NotificationDelivery

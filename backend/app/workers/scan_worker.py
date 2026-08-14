@@ -23,6 +23,7 @@ from app.services.asset_resolver import resolve_asset
 from app.services.finding_ingestion import ingest_finding
 from app.services.scan_artifacts import persist_artifact
 from app.scanners.base import ScannerSkipped, ScannerCancelled
+from app.services.notifications import enqueue_event
 
 logger = logging.getLogger("scan_worker")
 
@@ -253,6 +254,10 @@ async def _run_scan(scan_id_str: str):
             job.coverage_json={"engines_total":len(coverages),"completed":sum(x.status=="completed" for x in coverages),"failed":sum(x.status=="failed" for x in coverages),"skipped":sum(x.status=="skipped" for x in coverages),"attempted":sum(x.attempted for x in coverages),"succeeded":sum(x.succeeded for x in coverages)}
             if engine_failures:
                 job.error_message = "Частичный результат: сбой движков " + ", ".join(engine_failures)
+            await enqueue_event(db, "scan.degraded" if engine_failures else "scan.completed",
+                "high" if engine_failures else "info", {"scan_id": str(job.id), "target": job.target,
+                "title": "Сканирование завершено с ошибками" if engine_failures else "Сканирование завершено",
+                "findings_count": len(all_findings), "failed_engines": engine_failures})
             await db.commit()
 
             logger.info(f"Scan {scan_id} completed with {len(all_findings)} findings")
@@ -264,4 +269,6 @@ async def _run_scan(scan_id_str: str):
             job.status = ScanStatusEnum.failed
             job.error_message = str(e)[:2000]
             job.completed_at = datetime.utcnow()
+            await enqueue_event(db, "scan.failed", "high", {"scan_id": str(job.id), "target": job.target,
+                "title": "Сканирование завершилось ошибкой", "error": str(e)[:500]})
             await db.commit()

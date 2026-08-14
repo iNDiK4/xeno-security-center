@@ -18,6 +18,7 @@ import {
   Wrench,
   BookOpenCheck,
   History,
+  BellRing,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { href: '/access', label: 'Доверенный доступ', icon: KeyRound },
   { href: '/external', label: 'Внешний контур', icon: Globe2 },
   { href: '/schedules', label: 'Расписания', icon: CalendarClock },
+  { href: '/notifications', label: 'Уведомления', icon: BellRing },
   { href: '/monitoring', label: 'Мониторинг', icon: Activity },
   { href: '/reports', label: 'Отчёты', icon: FileText },
   { href: '/settings', label: 'Настройки', icon: Settings },

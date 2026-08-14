@@ -11,7 +11,7 @@ from app.security import digest
 
 PUBLIC_PATHS = {"/api/health", "/api/auth/login"}
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
-ADMIN_PREFIXES = ("/api/users", "/api/credentials", "/api/external-scopes", "/api/ai/configure", "/api/intelligence/bdu")
+ADMIN_PREFIXES = ("/api/users", "/api/credentials", "/api/external-scopes", "/api/ai/configure", "/api/intelligence/bdu", "/api/notifications")
 SELF_SERVICE_PREFIXES = ("/api/auth/logout", "/api/users/me/mfa/", "/api/tokens")
 
 

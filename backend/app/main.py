@@ -7,7 +7,7 @@ from app.middleware.audit import AuditMiddleware
 from app.middleware.auth import AuthMiddleware
 
 from app.database import engine, Base
-from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone, auth, users, intelligence, tokens, audit, exposure_changes
+from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone, auth, users, intelligence, tokens, audit, exposure_changes, notifications
 from app.security import bootstrap_admin
 
 
@@ -59,6 +59,7 @@ app.include_router(intelligence.router)
 app.include_router(tokens.router)
 app.include_router(audit.router)
 app.include_router(exposure_changes.router)
+app.include_router(notifications.router)
 
 
 @app.get("/api/health")

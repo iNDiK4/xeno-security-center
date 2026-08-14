@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.asset import (Asset, AssetIdentity, AssetObservation, AssetInterface,
                               AssetAddress, ExposureChange)
+from app.services.notifications import enqueue_event
 
 
 def _signals(ip: str | None, hostname: str | None, mac: str | None):
@@ -43,6 +44,10 @@ async def resolve_asset(db: AsyncSession, *, ip: str | None, hostname: str = "",
         db.add(ExposureChange(asset_id=asset.id, change_type="asset_discovered", severity="medium",
                               field="asset", new_value=hostname or ip or "unknown", source=source,
                               scan_id=scan_id, details={"ip": ip, "hostname": hostname, "mac": mac}))
+        await enqueue_event(db, "exposure.asset_discovered", "medium", {
+            "asset_id": str(asset.id), "scan_id": str(scan_id) if scan_id else None,
+            "title": f"Обнаружен новый актив: {hostname or ip or 'unknown'}", "ip": ip, "hostname": hostname,
+        })
     else:
         if ip and asset.ip_address != ip:
             db.add(ExposureChange(asset_id=asset.id, change_type="address_changed", severity="medium",
@@ -84,6 +89,11 @@ async def resolve_asset(db: AsyncSession, *, ip: str | None, hostname: str = "",
                                       severity="high" if public else "info", field="address",
                                       new_value=ip, source=source, scan_id=scan_id,
                                       details={"public": public, "address_type": address_type}))
+                await enqueue_event(db, "exposure.address_added", "high" if public else "info", {
+                    "asset_id": str(asset.id), "scan_id": str(scan_id) if scan_id else None,
+                    "title": f"У актива появился {'публичный' if public else 'новый'} адрес {ip}",
+                    "address": ip, "public": public,
+                })
         elif address.asset_id == asset.id:
             address.last_seen = datetime.utcnow(); address.interface_id = interface.id
 

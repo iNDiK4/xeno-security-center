@@ -4,6 +4,7 @@ from datetime import datetime,timedelta
 from app.config import settings
 from app.database import AsyncSessionLocal
 from app.models.security_event import SecurityEvent
+from app.services.notifications import enqueue_event
 logging.basicConfig(level=logging.INFO);log=logging.getLogger("xeno.detector")
 SSH_FAIL=re.compile(r"Failed password for (?:invalid user )?(?P<user>\S+) from (?P<ip>[0-9a-fA-F:.]+)")
 WINDOWS_FAIL=re.compile(r'(?:EventID[=: ]+4625|"EventID"\s*:\s*4625).*?(?:IpAddress|Source Network Address)["=: ]+(?P<ip>[0-9a-fA-F:.]+)',re.I)
@@ -13,7 +14,10 @@ def source_allowed(ip):
     except ValueError:return False
 async def store_attack(source_ip,user,target,count,raw):
     async with AsyncSessionLocal() as db:
-        db.add(SecurityEvent(event_type="credential_bruteforce",severity="high",source_ip=source_ip,target=target,title=f"Подозрение на перебор учётных данных с {source_ip}",description=f"За 5 минут зарегистрировано {count} неуспешных входов. Пользователь: {user or 'не определён'}",confidence=min(.65+count*.03,.99),event_metadata={"attempts":count,"sample":raw[:500]}));await db.commit()
+        title=f"Подозрение на перебор учётных данных с {source_ip}"
+        db.add(SecurityEvent(event_type="credential_bruteforce",severity="high",source_ip=source_ip,target=target,title=title,description=f"За 5 минут зарегистрировано {count} неуспешных входов. Пользователь: {user or 'не определён'}",confidence=min(.65+count*.03,.99),event_metadata={"attempts":count,"sample":raw[:500]}))
+        await enqueue_event(db,"security.credential_bruteforce","high",{"title":title,"source_ip":source_ip,"target":target,"attempts":count,"user":user})
+        await db.commit()
 class Protocol(asyncio.DatagramProtocol):
     def datagram_received(self,data,addr):
         if not source_allowed(addr[0]):return

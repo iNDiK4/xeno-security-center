@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     SCAN_ARTIFACT_RETENTION_DAYS: int = 30
     ZAP_API_URL: str = "http://127.0.0.1:8090"
     ZAP_API_KEY: str = ""
+    NOTIFICATION_ALLOW_PRIVATE_WEBHOOKS: bool = False
+    NOTIFICATION_MAX_ATTEMPTS: int = 5
 
     class Config:
         env_file = ".env"

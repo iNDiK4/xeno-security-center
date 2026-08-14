@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.finding import Finding, FindingSource, FindingHistory, FindingStatusEnum
 from app.services.remediation import default_due_at
+from app.services.notifications import enqueue_event
 
 
 def canonical_key(finding: Finding, target: str = "") -> str:
@@ -68,4 +69,10 @@ async def ingest_finding(db: AsyncSession, finding: Finding, *, scan_id, target:
         canonical.source_count = (canonical.source_count or 0) + (1 if existing else 0)
     db.add(FindingHistory(finding_id=canonical.id, event=event,
         details={"scan_id": str(scan_id), "engine": finding.scanner_engine}))
+    if event in ("created", "resurfaced"):
+        await enqueue_event(db, f"finding.{event}", canonical.severity.value, {
+            "finding_id": str(canonical.id), "asset_id": str(canonical.asset_id) if canonical.asset_id else None,
+            "scan_id": str(scan_id), "title": canonical.title, "risk_score": canonical.risk_score,
+            "priority": canonical.priority, "engine": canonical.scanner_engine,
+        })
     return canonical
