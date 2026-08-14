@@ -19,6 +19,16 @@ KEV_BASE = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulne
 CACHE_TTL = timedelta(hours=24)
 
 
+def _parse_nvd_datetime(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+    except (TypeError, ValueError):
+        logger.warning("Invalid NVD datetime: %r", value)
+        return None
+
+
 async def enrich_finding(finding: Finding, db: AsyncSession) -> Finding:
     """Enrich a finding with CVE data from NVD, EPSS, and CISA KEV."""
     cve_ids = finding.cve_ids or []
@@ -95,8 +105,8 @@ async def _fetch_cve_detail(cve_id: str) -> CVEDetail | None:
                             detail.description = d.get("value", "")
                             break
 
-                    detail.published_at = cve.get("published", None)
-                    detail.modified_at = cve.get("lastModified", None)
+                    detail.published_at = _parse_nvd_datetime(cve.get("published"))
+                    detail.modified_at = _parse_nvd_datetime(cve.get("lastModified"))
                     detail.references = [r.get("url") for r in cve.get("references", [])]
     except Exception as e:
         logger.error(f"NVD fetch error for {cve_id}: {e}")

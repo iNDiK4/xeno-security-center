@@ -1,6 +1,7 @@
 import unittest
 from app.models.finding import Finding, SeverityEnum
 from app.services.finding_ingestion import canonical_key, priority_for
+from app.services.cve_enrichment import _parse_nvd_datetime
 
 
 def finding(engine="nuclei", cves=None, title="TLS issue", risk=5.0):
@@ -23,6 +24,10 @@ class ProductCoreTests(unittest.TestCase):
         kev = finding(risk=2); kev.kev_active = True
         self.assertEqual(priority_for(kev), "P1")
         self.assertEqual(priority_for(finding(risk=4.5)), "P3")
+
+    def test_nvd_timestamps_are_database_datetimes(self):
+        self.assertEqual(_parse_nvd_datetime("2026-06-16T21:48:34.703Z").year, 2026)
+        self.assertIsNone(_parse_nvd_datetime("not-a-date"))
 
 
 if __name__ == "__main__":
