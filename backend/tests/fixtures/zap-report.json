@@ -1,0 +1,1 @@
+{"alerts":[{"alert":"Missing security header","riskcode":"2","description":"Header is absent","evidence":"HTTP/1.1 200 OK","solution":"Set the header","reference":"CVE-2025-12345"}]}

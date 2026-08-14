@@ -1,0 +1,1 @@
+{"matches":[{"vulnerability":{"id":"CVE-2025-12345","severity":"High","fix":{"versions":["1.1"]}},"artifact":{"name":"openssl","version":"1.0"}}]}

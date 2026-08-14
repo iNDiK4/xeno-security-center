@@ -1,0 +1,1 @@
+{"template-id":"tls-test","info":{"name":"TLS test finding","severity":"high","description":"Weak TLS configuration","reference":["CVE-2025-12345"],"remediation":"Disable weak protocols"},"matched-at":"https://192.0.2.10"}

@@ -1,0 +1,1 @@
+{"Results":[{"Target":"ubuntu:24.04","Type":"ubuntu","Vulnerabilities":[{"VulnerabilityID":"CVE-2025-12345","PkgName":"openssl","InstalledVersion":"1.0","FixedVersion":"1.1","Severity":"CRITICAL","Title":"OpenSSL issue","CVSS":{"nvd":{"V3Score":9.8,"V3Vector":"CVSS:3.1/AV:N"}}}]}]}
