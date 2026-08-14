@@ -24,9 +24,6 @@ class FindingUpdate(BaseModel):
     assignee: str | None = None
     due_at: datetime | None = None
     resolution_note: str | None = None
-    accepted_until: datetime | None = None
-    accepted_reason: str | None = None
-    accepted_by: str | None = None
 
 class CommentCreate(BaseModel):
     body: str
@@ -82,6 +79,8 @@ async def get_finding(finding_id: uuid.UUID, db: AsyncSession = Depends(get_db))
     finding = (await db.execute(select(Finding).where(Finding.id == finding_id))).scalar_one_or_none()
     if not finding:
         raise HTTPException(status_code=404, detail="Находка не найдена")
+    if body.status == FindingStatusEnum.accepted:
+        raise HTTPException(status_code=409, detail="Принятие риска выполняется только через согласованный запрос исключения")
     return finding
 
 @router.patch("/{finding_id}", response_model=FindingResponse)
@@ -92,17 +91,13 @@ async def update_finding(finding_id: uuid.UUID, body: FindingUpdate, request: Re
     if body.status and not can_transition(finding.status.value, body.status.value):
         raise HTTPException(status_code=409, detail=f"Недопустимый переход {finding.status.value} → {body.status.value}")
     actor = request.state.user.username
-    for field, value in body.model_dump(exclude_unset=True, exclude={"accepted_by"}).items():
+    for field, value in body.model_dump(exclude_unset=True).items():
         setattr(finding, field, value)
-    if body.status == FindingStatusEnum.accepted and not (body.accepted_reason and body.accepted_until):
-        raise HTTPException(status_code=422, detail="Для принятия риска обязательны причина, оператор и срок действия")
-    if body.status == FindingStatusEnum.accepted:
-        finding.accepted_by = actor
     if body.status in {FindingStatusEnum.resolved, FindingStatusEnum.fixed} and not body.resolution_note:
         raise HTTPException(status_code=422, detail="Для устранения требуется комментарий о выполненных работах")
     finding.updated_at = datetime.utcnow()
     db.add(FindingHistory(finding_id=finding.id, event="updated", actor=actor,
-        details=body.model_dump(mode="json", exclude_unset=True, exclude={"accepted_by"})))
+        details=body.model_dump(mode="json", exclude_unset=True)))
     await db.commit(); await db.refresh(finding)
     return finding
 
