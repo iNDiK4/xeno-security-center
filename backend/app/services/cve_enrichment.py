@@ -115,7 +115,10 @@ async def fetch_kev_index() -> dict[str, dict]:
 
 
 async def _fetch_cve_detail(cve_id: str, kev_index: dict[str, dict] | None = None) -> CVEDetail | None:
-    detail = CVEDetail(cve_id=cve_id)
+    # Explicit values are required when this transient object is used as an
+    # update DTO: SQLAlchemy column defaults are applied only during INSERT.
+    detail = CVEDetail(cve_id=cve_id, cvss_score=0.0, cvss_vector="",
+                       epss_score=0.0, kev_active=False, description="")
 
     # Fetch from NVD
     try:
