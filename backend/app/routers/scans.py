@@ -7,7 +7,7 @@ from sqlalchemy import select, func, update, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.scan import ScanJob, ScanTypeEnum, ScanStatusEnum
+from app.models.scan import ScanJob, ScanTypeEnum, ScanStatusEnum, ScanEngineRun
 from app.models.finding import Finding
 from app.schemas.scan import ScanCreate, ScanResponse, ScanListResponse
 from app.config import settings
@@ -92,6 +92,18 @@ async def cancel_scan(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Можно отменить только ожидающий или выполняющийся скан")
     job.status = ScanStatusEnum.cancelled
     await db.commit()
+    greenbone_run = (await db.execute(select(ScanEngineRun).where(
+        ScanEngineRun.scan_id == scan_id, ScanEngineRun.engine == "greenbone",
+        ScanEngineRun.status == "running"))).scalar_one_or_none()
+    if greenbone_run and greenbone_run.external_id:
+        import asyncio
+        from app.scanners.greenbone import GreenboneScanner
+        try:
+            await asyncio.to_thread(GreenboneScanner()._stop, greenbone_run.external_id)
+            greenbone_run.status = "cancelled"; await db.commit()
+        except Exception:
+            # Worker polling still observes the cancelled ScanJob and retries stop.
+            pass
     await db.refresh(job)
     return job
 

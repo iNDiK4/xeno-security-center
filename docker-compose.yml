@@ -42,6 +42,8 @@ services:
     environment:
       WORKER_REDIS_URL: redis://redis:6379/0
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    volumes:
+      - /run/xeno-greenbone:/run/greenbone
 
   scheduler:
     restart: unless-stopped
@@ -109,6 +111,8 @@ services:
     environment:
       WORKER_REDIS_URL: redis://127.0.0.1:6379/0
       DATABASE_URL: postgresql+asyncpg://xeno:${POSTGRES_PASSWORD}@127.0.0.1:5432/xeno
+    volumes:
+      - /run/xeno-greenbone:/run/greenbone
 
   nginx:
     restart: unless-stopped

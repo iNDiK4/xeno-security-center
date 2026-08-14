@@ -85,7 +85,7 @@ async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", ma
     return asset
 
 
-@dramatiq.actor(max_retries=0, time_limit=7200000)
+@dramatiq.actor(max_retries=0, time_limit=21600000)
 def run_scan_task(scan_id_str: str):
     """Main scan worker task. Orchestrates the full scan pipeline."""
     _run_sync(_run_scan(scan_id_str))
@@ -148,7 +148,14 @@ async def _run_scan(scan_id_str: str):
                 run = ScanEngineRun(scan_id=scan_id, engine=scanner.name, status="running", progress=5, started_at=datetime.utcnow())
                 db.add(run); job.phase = f"scanning:{scanner.name}"; job.progress = 20 + int(index / max(len(scanners), 1) * 55); await db.commit()
                 try:
-                    findings = await scanner.scan(job.target, job.scan_type.value, job.config)
+                    runtime_config = dict(job.config or {})
+                    async def update_progress(progress: int, external_id: str):
+                        run.progress = max(0, min(progress, 100)); run.external_id = external_id
+                        job.progress = min(95, 20 + int((index + progress / 100) / max(len(scanners), 1) * 70))
+                        await db.commit(); await db.refresh(job)
+                        return job.status != ScanStatusEnum.cancelled
+                    runtime_config["_progress_callback"] = update_progress
+                    findings = await scanner.scan(job.target, job.scan_type.value, runtime_config)
                     all_findings.extend(findings)
                     run.status = "completed"; run.progress = 100; run.findings_count = len(findings)
                 except Exception as engine_error:
@@ -157,6 +164,10 @@ async def _run_scan(scan_id_str: str):
                     engine_failures.append(scanner.name)
                 finally:
                     run.completed_at = datetime.utcnow(); await db.commit()
+                await db.refresh(job)
+                if job.status == ScanStatusEnum.cancelled:
+                    run.status = "cancelled"; run.completed_at = datetime.utcnow(); await db.commit()
+                    return
 
             # 6. Normalize, enrich, calculate risk, store
             for finding in all_findings:

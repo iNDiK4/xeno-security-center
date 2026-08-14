@@ -1,0 +1,6 @@
+<get_reports_response status="200"><report><report><results><result id="r1">
+  <name>Example remote vulnerability</name><host>192.0.2.10</host><port>443/tcp</port>
+  <severity>8.1</severity><qod><value>99</value></qod>
+  <description>Active check confirmed CVE-2025-12345.</description>
+  <nvt><refs><ref type="cve" id="CVE-2025-12345"/></refs><solution>Install the vendor update.</solution></nvt>
+</result></results></report></report></get_reports_response>

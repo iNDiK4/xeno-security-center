@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     CREDENTIAL_ENCRYPTION_KEY: str = ""
     EXTERNAL_SCAN_ENABLED: bool = False
     DISCOVERY_CIDRS: List[str] = ["192.168.3.0/24"]
+    GREENBONE_ENABLED: bool = False
+    GREENBONE_SOCKET: str = "/run/greenbone/gvmd.sock"
+    GREENBONE_USERNAME: str = "xeno-service"
+    GREENBONE_PASSWORD: str = ""
+    GREENBONE_CONFIG_ID: str = "daba56c8-73ec-11df-a475-002264764cea"
+    GREENBONE_SCANNER_ID: str = "08b69003-5fc2-4037-a479-93b440211c73"
+    GREENBONE_PORT_LIST_ID: str = "4a4717fe-57d2-11e1-9a26-406186ea4fc5"
 
     class Config:
         env_file = ".env"

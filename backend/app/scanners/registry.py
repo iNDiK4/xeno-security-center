@@ -27,10 +27,10 @@ class ScannerRegistry:
         mapping = {
             ScanTypeEnum.discovery: ["nmap"],
             ScanTypeEnum.fingerprint: ["nmap"],
-            ScanTypeEnum.full: ["nmap", "nuclei"],
-            ScanTypeEnum.network_scan: ["nmap", "nuclei"],
+            ScanTypeEnum.full: ["nmap", "nuclei", "greenbone"],
+            ScanTypeEnum.network_scan: ["nmap", "nuclei", "greenbone"],
             ScanTypeEnum.web_scan: ["zap", "nuclei"],
-            ScanTypeEnum.host_scan: ["nmap", "nuclei"],
+            ScanTypeEnum.host_scan: ["nmap", "nuclei", "greenbone"],
         }
         names = mapping.get(scan_type, ["nmap"])
         return [self.get(n) for n in names if n in self._scanners]
@@ -47,11 +47,13 @@ def build_registry() -> ScannerRegistry:
     from app.scanners.nuclei import NucleiScanner
     from app.scanners.trivy import TrivyScanner
     from app.scanners.zap import ZAPScanner
+    from app.scanners.greenbone import GreenboneScanner
 
     registry.register(NmapScanner)
     registry.register(NucleiScanner)
     registry.register(TrivyScanner)
     registry.register(ZAPScanner)
+    registry.register(GreenboneScanner)
 
     return registry
 

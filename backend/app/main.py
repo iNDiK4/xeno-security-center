@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.middleware.audit import AuditMiddleware
 
 from app.database import engine, Base
-from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes
+from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone
 
 
 @asynccontextmanager
@@ -48,6 +48,7 @@ app.include_router(schedules.router)
 app.include_router(credentials.router)
 app.include_router(security_events.router)
 app.include_router(external_scopes.router)
+app.include_router(greenbone.router)
 
 
 @app.get("/api/health")
