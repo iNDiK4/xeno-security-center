@@ -13,4 +13,6 @@ class AuditLog(Base):
     source_ip:Mapped[str|None]=mapped_column(String(45),nullable=True)
     status_code:Mapped[int]=mapped_column(Integer)
     details:Mapped[dict|None]=mapped_column(JSON,nullable=True)
+    previous_hash:Mapped[str|None]=mapped_column(String(64),nullable=True)
+    entry_hash:Mapped[str|None]=mapped_column(String(64),nullable=True,unique=True,index=True)
     occurred_at:Mapped[datetime]=mapped_column(DateTime,default=datetime.utcnow,index=True)

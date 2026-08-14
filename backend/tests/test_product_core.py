@@ -1,10 +1,13 @@
 import unittest
+from datetime import datetime
 from app.models.finding import Finding, SeverityEnum
 from app.services.finding_ingestion import canonical_key, priority_for
 from app.services.cve_enrichment import _parse_nvd_datetime, _best_cvss, _apply_epss_record, _apply_kev_record
 from app.services.bdu_import import parse_bdu_export
 from app.models.cve_cache import CVEDetail
 from app.services.risk_engine import calculate_risk
+from app.services.audit_chain import entry_digest
+from app.models.audit_log import AuditLog
 from app.services.remediation import can_transition, default_due_at
 
 
@@ -58,6 +61,11 @@ class ProductCoreTests(unittest.TestCase):
         score=calculate_risk(sample)
         self.assertEqual(score,sample.risk_factors["score"])
         self.assertIn("business_criticality",sample.risk_factors)
+
+    def test_audit_chain_detects_mutation(self):
+        log=AuditLog(actor="admin",action="POST",resource="/api/test",status_code=200,details={"ok":True},occurred_at=datetime(2026,8,15))
+        first=entry_digest(None,log);log.details={"ok":False}
+        self.assertNotEqual(first,entry_digest(None,log))
 
 
 if __name__ == "__main__":

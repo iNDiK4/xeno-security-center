@@ -41,6 +41,17 @@ export const intelligence = {
   uploadBdu,
 };
 
+export const securitySettings = {
+  me: auth.me,
+  engines: () => fetchApi<any[]>('/system/engines'),
+  auditIntegrity: () => fetchApi<any>('/audit/integrity'),
+  tokens: () => fetchApi<any[]>('/tokens'),
+  createToken: (name:string, scopes:string[]) => fetchApi<any>('/tokens',{method:'POST',body:{name,scopes,expires_days:90}}),
+  revokeToken: (id:string) => fetchApi<any>(`/tokens/${id}`,{method:'DELETE'}),
+  setupMfa: () => fetchApi<any>('/users/me/mfa/setup',{method:'POST'}),
+  enableMfa: (code:string) => fetchApi<any>('/users/me/mfa/enable',{method:'POST',body:{code}}),
+};
+
 // ── Dashboard ──
 export const dashboard = {
   getSummary: () => fetchApi<{ total_assets: number; total_findings: number; average_risk_score: number; risk_distribution: Record<string, number>; recent_scans: any[] }>('/dashboard/summary'),
