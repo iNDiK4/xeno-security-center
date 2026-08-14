@@ -19,11 +19,13 @@ import {
   BookOpenCheck,
   History,
   BellRing,
+  ClipboardCheck,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
   { href: '/intelligence', label: 'Vulnerability Intelligence', icon: BookOpenCheck },
   { href: '/remediation', label: 'Устранение и SLA', icon: Wrench },
+  { href: '/risk-exceptions', label: 'Исключения риска', icon: ClipboardCheck },
   { href: '/network', label: 'Карта сети', icon: Network },
   { href: '/assets', label: 'Активы', icon: Server },
   { href: '/exposure-changes', label: 'Изменения поверхности', icon: History },

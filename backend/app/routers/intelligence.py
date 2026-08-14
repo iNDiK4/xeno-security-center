@@ -7,11 +7,38 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.cve_cache import CVEDetail
 from app.models.finding import Finding
+from app.models.vulnerability_definition import VulnerabilityDefinition, FindingVulnerabilityDefinition
 from app.services.bdu_import import parse_bdu_export
 from app.services.cve_enrichment import _fetch_cve_detail, fetch_kev_index
 from app.config import settings
 
 router = APIRouter(prefix="/api/intelligence", tags=["vulnerability-intelligence"])
+
+def definition_item(v: VulnerabilityDefinition, affected: int = 0):
+    return {"id":v.id,"key":v.key,"kind":v.kind,"title":v.title,"description":v.description,
+            "remediation":v.remediation,"severity":v.severity,"cvss_score":v.cvss_score,"source":v.source,
+            "references":v.references,"source_metadata":v.source_metadata,"affected_findings":affected,
+            "created_at":v.created_at,"updated_at":v.updated_at}
+
+@router.get("/definitions")
+async def list_definitions(search:str|None=None, kind:str|None=None, page:int=Query(1,ge=1),
+                           page_size:int=Query(50,ge=1,le=200), db:AsyncSession=Depends(get_db)):
+    affected=func.count(FindingVulnerabilityDefinition.id)
+    q=select(VulnerabilityDefinition,affected).outerjoin(FindingVulnerabilityDefinition).group_by(VulnerabilityDefinition.id)
+    count=select(func.count(VulnerabilityDefinition.id))
+    if search:
+        term=f"%{search}%";predicate=VulnerabilityDefinition.key.ilike(term)|VulnerabilityDefinition.title.ilike(term)
+        q=q.where(predicate);count=count.where(predicate)
+    if kind:q=q.where(VulnerabilityDefinition.kind==kind);count=count.where(VulnerabilityDefinition.kind==kind)
+    rows=(await db.execute(q.order_by(affected.desc(),VulnerabilityDefinition.updated_at.desc()).offset((page-1)*page_size).limit(page_size))).all()
+    return {"items":[definition_item(v,n) for v,n in rows],"total":await db.scalar(count) or 0,"page":page,"page_size":page_size}
+
+@router.get("/definitions/{definition_id}")
+async def get_definition(definition_id:uuid.UUID,db:AsyncSession=Depends(get_db)):
+    row=await db.get(VulnerabilityDefinition,definition_id)
+    if not row:raise HTTPException(404,"Определение уязвимости не найдено")
+    findings=(await db.execute(select(Finding).join(FindingVulnerabilityDefinition,FindingVulnerabilityDefinition.finding_id==Finding.id).where(FindingVulnerabilityDefinition.definition_id==definition_id).order_by(Finding.risk_score.desc()))).scalars().all()
+    result=definition_item(row,len(findings));result["findings"]=[{"id":x.id,"title":x.title,"severity":x.severity.value,"status":x.status.value,"risk_score":x.risk_score,"asset_id":x.asset_id} for x in findings];return result
 
 def item(v: CVEDetail):
     return {"cve_id":v.cve_id,"cvss_score":v.cvss_score,"cvss_vector":v.cvss_vector,"cvss_version":v.cvss_version,"epss_score":v.epss_score,"epss_percentile":v.epss_percentile,"kev_active":v.kev_active,"kev_due_date":v.kev_due_date,"kev_required_action":v.kev_required_action,"known_ransomware_use":v.known_ransomware_use,"bdu_id":v.bdu_id,"bdu_description":v.bdu_description,"bdu_remediation":v.bdu_remediation,"description":v.description,"fetched_at":v.fetched_at}

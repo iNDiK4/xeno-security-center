@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.finding import Finding, FindingSource, FindingHistory, FindingStatusEnum
+from app.models.vulnerability_definition import VulnerabilityDefinition, FindingVulnerabilityDefinition
 from app.services.remediation import default_due_at
 from app.services.notifications import enqueue_event
 
@@ -26,6 +27,35 @@ def priority_for(finding: Finding) -> str:
     if risk >= 7: return "P2"
     if risk >= 4: return "P3"
     return "P4"
+
+
+async def link_vulnerability_definitions(db: AsyncSession, canonical: Finding, observed: Finding) -> None:
+    """Link a canonical finding to reusable CVE or scanner definitions."""
+    keys = sorted({str(c).upper() for c in (observed.cve_ids or []) if c})
+    if not keys:
+        title_digest = hashlib.sha256(" ".join(observed.title.lower().split()).encode()).hexdigest()[:20]
+        keys = [f"scanner:{observed.scanner_engine or 'unknown'}:{title_digest}"]
+    for key in keys:
+        definition = await db.scalar(select(VulnerabilityDefinition).where(VulnerabilityDefinition.key == key))
+        if definition is None:
+            definition = VulnerabilityDefinition(
+                key=key,
+                kind="cve" if key.startswith("CVE-") else "scanner",
+                title=key if key.startswith("CVE-") else observed.title,
+                description=observed.description or "",
+                remediation=observed.remediation or "",
+                severity=observed.severity.value,
+                cvss_score=observed.cvss_score,
+                source=observed.scanner_engine or "scanner",
+                source_metadata={"first_finding_id": str(canonical.id)},
+            )
+            db.add(definition); await db.flush()
+        link = await db.scalar(select(FindingVulnerabilityDefinition.id).where(
+            FindingVulnerabilityDefinition.finding_id == canonical.id,
+            FindingVulnerabilityDefinition.definition_id == definition.id,
+        ))
+        if not link:
+            db.add(FindingVulnerabilityDefinition(finding_id=canonical.id, definition_id=definition.id))
 
 
 async def ingest_finding(db: AsyncSession, finding: Finding, *, scan_id, target: str) -> Finding:
@@ -67,6 +97,7 @@ async def ingest_finding(db: AsyncSession, finding: Finding, *, scan_id, target:
             confidence=finding.scanner_confidence,
             raw_evidence={"text": finding.evidence, "title": finding.title}))
         canonical.source_count = (canonical.source_count or 0) + (1 if existing else 0)
+    await link_vulnerability_definitions(db, canonical, finding)
     db.add(FindingHistory(finding_id=canonical.id, event=event,
         details={"scan_id": str(scan_id), "engine": finding.scanner_engine}))
     if event in ("created", "resurfaced"):

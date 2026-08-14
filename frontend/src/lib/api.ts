@@ -142,6 +142,13 @@ export const remediation = {
   addFindings: (id:string,finding_ids:string[]) => fetchApi<any>(`/remediation/projects/${id}/findings`,{method:'POST',body:{finding_ids}}),
 };
 
+export const riskExceptions = {
+  list: (status='') => fetchApi<any[]>(`/risk-exceptions${status?`?status=${status}`:''}`),
+  create: (data:{finding_id:string;reason:string;expires_at:string}) => fetchApi<any>('/risk-exceptions',{method:'POST',body:data}),
+  review: (id:string,decision:'approved'|'rejected',note:string) => fetchApi<any>(`/risk-exceptions/${id}/review`,{method:'POST',body:{decision,note}}),
+  cancel: (id:string) => fetchApi<any>(`/risk-exceptions/${id}/cancel`,{method:'POST'}),
+};
+
 // ── AI ──
 export const ai = {
   explain: (findingData: any) => fetchApi<any>('/ai/explain', { method: 'POST', body: findingData }),

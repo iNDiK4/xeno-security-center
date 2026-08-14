@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, riskExceptions } from '@/lib/api';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -15,6 +15,8 @@ export default function FindingDetailPage() {
   const [explaining, setExplaining] = useState(false);
   const [explainError, setExplainError] = useState('');
   const [revalidation, setRevalidation] = useState('');
+  const [riskForm,setRiskForm]=useState({reason:'',expires_at:''});
+  const [riskMessage,setRiskMessage]=useState('');
 
   const { data: finding, isLoading, isError } = useQuery({
     queryKey: ['finding', findingId],
@@ -62,6 +64,7 @@ export default function FindingDetailPage() {
   const asset = (assetsData?.items || []).find((a: any) => a.id === finding.asset_id);
   const cveIds: string[] = finding.cve_ids || [];
   const startRevalidation=async()=>{setRevalidation('Запуск проверки…');try{const r=await api.findings.revalidate(finding.id);setRevalidation(`Проверка запущена: ${r.scan_id}`)}catch(e:any){setRevalidation(e.message)}};
+  const requestRiskException=async(e:React.FormEvent)=>{e.preventDefault();setRiskMessage('Отправка…');try{await riskExceptions.create({finding_id:finding.id,reason:riskForm.reason,expires_at:new Date(riskForm.expires_at).toISOString()});setRiskMessage('Запрос передан администратору на согласование');setRiskForm({reason:'',expires_at:''})}catch(err:any){setRiskMessage(err.message)}};
 
   return (
     <div className="space-y-6">
@@ -144,6 +147,13 @@ export default function FindingDetailPage() {
             {finding.remediation || 'Рекомендация не сформирована — обновите ПО до актуальной версии.'}
           </div>
         </div>
+
+        <form onSubmit={requestRiskException} className="mt-4 rounded-lg border border-amber-900/50 bg-amber-950/10 p-4">
+          <div className="mb-2 text-xs uppercase tracking-wide text-amber-400">Запрос исключения риска</div>
+          <p className="mb-3 text-xs text-slate-500">Принятие риска вступит в силу только после решения администратора и автоматически закончится в выбранный срок.</p>
+          <div className="grid gap-2 md:grid-cols-[1fr_220px_auto]"><input required minLength={20} maxLength={5000} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" placeholder="Обоснование и компенсирующие меры" value={riskForm.reason} onChange={e=>setRiskForm({...riskForm,reason:e.target.value})}/><input required type="datetime-local" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" value={riskForm.expires_at} onChange={e=>setRiskForm({...riskForm,expires_at:e.target.value})}/><button className="rounded-lg border border-amber-700 px-3 text-sm text-amber-300">Отправить</button></div>
+          {riskMessage&&<p className="mt-2 text-xs text-amber-300">{riskMessage}</p>}
+        </form>
 
         {/* AI */}
         <div className="mt-4">

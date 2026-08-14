@@ -6,12 +6,14 @@ from app.models.schedule import ScanSchedule
 from app.models.scan import ScanJob, ScanStatusEnum
 from app.workers.scan_worker import run_scan_task
 from app.services.notifications import process_pending
+from app.services.risk_exceptions import expire_due_risk_exceptions
 
 logging.basicConfig(level=logging.INFO); log=logging.getLogger("xeno.scheduler")
 async def tick():
     now=datetime.utcnow()
     async with AsyncSessionLocal() as db:
         await process_pending(db)
+        await expire_due_risk_exceptions(db, now)
         await db.execute(update(ScanJob).where(ScanJob.status==ScanStatusEnum.running,ScanJob.started_at < now-timedelta(hours=2)).values(status=ScanStatusEnum.failed,error_message="Превышено время выполнения",completed_at=now))
         rows=(await db.execute(select(ScanSchedule).where(ScanSchedule.enabled.is_(True),ScanSchedule.next_run_at<=now).with_for_update(skip_locked=True))).scalars().all()
         jobs=[]
