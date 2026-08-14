@@ -30,7 +30,7 @@ class NucleiScanner(BaseScanner):
     async def scan(self, target: str, scan_type: str, config: dict | None = None) -> List[Finding]:
         loop = asyncio.get_event_loop()
         findings = []
-        cmd = ["nuclei", "-u", target, "-json"]
+        cmd = ["nuclei", "-u", target, "-jsonl", "-automatic-scan", "-rate-limit", "50", "-concurrency", "10", "-timeout", "10", "-retries", "1"]
         severity = ""
         if config and config.get("severity"):
             severity = config["severity"]

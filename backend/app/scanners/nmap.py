@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import xmltodict
+import re
 from typing import List
 
 from app.scanners.base import BaseScanner
@@ -158,13 +159,16 @@ class NmapScanner(BaseScanner):
         return assets
 
     async def scan(self, target: str, scan_type: str, config: dict | None = None) -> List[Finding]:
-        """Full port scan with NSE vuln scripts."""
+        """Thorough TCP audit plus bounded UDP coverage and safe NSE checks."""
         findings = []
-        ports = (config or {}).get("ports", "1-10000")
-        out = await _run_nmap(["-sV", "-sC", "--script=vuln", "-p", ports, "-oX", "-", target], timeout=600)
-        if not out:
-            return findings
-        findings = await self.parse_output(out)
+        config = config or {}
+        ports = config.get("ports", "-")
+        tcp_args = ["-Pn", "-sS", "-sV", "--version-all", "--script=default,safe,vuln", "--script-timeout", "90s", "-T4", "-p", ports, "-oX", "-", target]
+        tcp_out = await _run_nmap(tcp_args, timeout=int(config.get("timeout", 2700)))
+        if tcp_out: findings.extend(await self.parse_output(tcp_out))
+        if config.get("udp", True):
+            udp_out = await _run_nmap(["-Pn", "-sU", "-sV", "--version-light", "--top-ports", str(config.get("udp_top_ports", 200)), "-T4", "-oX", "-", target], timeout=1200)
+            if udp_out: findings.extend(await self.parse_output(udp_out))
         for f in findings:
             f.scanner_engine = self.name
         return findings
@@ -220,10 +224,16 @@ class NmapScanner(BaseScanner):
                         script_id = script.get("@id", "")
                         if "vuln" in script_id or "vulns" in script_id:
                             output = script.get("@output", "")
+                            cve_ids = sorted(set(re.findall(r"CVE-\d{4}-\d{4,7}", output, re.I)))
+                            scores = [float(v) for v in re.findall(r"CVE-\d{4}-\d{4,7}\s+([0-9]+(?:\.[0-9]+)?)", output, re.I)]
+                            max_score = max(scores) if scores else None
+                            severity = SeverityEnum.critical if max_score and max_score >= 9 else SeverityEnum.high if max_score and max_score >= 7 else SeverityEnum.medium
                             findings.append(Finding(
                                 title=f"Уязвимость скриптом NSE: {script_id}",
                                 description=output[:2000],
-                                severity=SeverityEnum.medium,
+                                severity=severity,
+                                cvss_score=max_score,
+                                cve_ids=cve_ids or None,
                                 evidence=output[:5000],
                                 scanner_engine=self.name,
                                 scanner_confidence=0.7,

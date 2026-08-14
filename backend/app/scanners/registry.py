@@ -27,10 +27,10 @@ class ScannerRegistry:
         mapping = {
             ScanTypeEnum.discovery: ["nmap"],
             ScanTypeEnum.fingerprint: ["nmap"],
-            ScanTypeEnum.full: ["nmap", "nuclei", "trivy"],
+            ScanTypeEnum.full: ["nmap", "nuclei"],
             ScanTypeEnum.network_scan: ["nmap", "nuclei"],
             ScanTypeEnum.web_scan: ["zap", "nuclei"],
-            ScanTypeEnum.host_scan: ["nmap", "nuclei", "trivy"],
+            ScanTypeEnum.host_scan: ["nmap", "nuclei"],
         }
         names = mapping.get(scan_type, ["nmap"])
         return [self.get(n) for n in names if n in self._scanners]

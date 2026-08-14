@@ -1,36 +1,26 @@
 "use client";
-
-import { FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Plus, Trash2 } from "lucide-react";
-import { api } from "@/lib/api";
-
-export default function SchedulesPage() {
-  const client = useQueryClient();
-  const schedules = useQuery({ queryKey: ["schedules"], queryFn: api.getSchedules });
-  const [form, setForm] = useState({ name: "Обнаружение локальной сети", target: "192.168.3.0/24", scan_type: "discovery", interval_minutes: 360, enabled: true });
-  const refresh = () => client.invalidateQueries({ queryKey: ["schedules"] });
-  const create = useMutation({ mutationFn: api.createSchedule, onSuccess: refresh });
-  const remove = useMutation({ mutationFn: api.deleteSchedule, onSuccess: refresh });
-  const submit = (event: FormEvent) => { event.preventDefault(); create.mutate(form); };
-
-  return <div className="space-y-6">
-    <header><div className="eyebrow">Автоматизация контроля</div><h1>Расписания сканирования</h1><p>Периодические проверки сети с защищённой очередью и повторным запуском.</p></header>
-    <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.6fr] gap-6">
-      <form className="panel p-6 space-y-4" onSubmit={submit}>
-        <div className="flex gap-3 items-center"><CalendarClock className="text-cyan-400"/><b>Новое расписание</b></div>
-        <label className="block text-sm text-slate-400">Название<input className="input mt-2 w-full" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
-        <label className="block text-sm text-slate-400">Цель<input className="input mt-2 w-full font-mono" value={form.target} onChange={e=>setForm({...form,target:e.target.value})}/></label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm text-slate-400">Тип<select className="input mt-2 w-full" value={form.scan_type} onChange={e=>setForm({...form,scan_type:e.target.value})}><option value="discovery">Обнаружение</option><option value="fingerprint">Паспортизация</option><option value="host_scan">Проверка хоста</option><option value="full">Полная проверка</option></select></label>
-          <label className="text-sm text-slate-400">Интервал, минут<input type="number" min="15" className="input mt-2 w-full" value={form.interval_minutes} onChange={e=>setForm({...form,interval_minutes:Number(e.target.value)})}/></label>
-        </div>
-        <button className="btn-primary w-full flex justify-center gap-2" disabled={create.isPending}><Plus size={17}/>{create.isPending ? "Создание…" : "Создать расписание"}</button>
-      </form>
-      <section className="panel">
-        <div className="panel-title"><div><b>Активные задания</b><span>Следующий запуск рассчитывается сервером</span></div></div>
-        {schedules.isLoading ? <p className="p-6 text-slate-500">Загрузка…</p> : (schedules.data || []).length === 0 ? <p className="p-8 text-center text-slate-500">Расписаний пока нет</p> : (schedules.data || []).map((item:any)=><div className="grid grid-cols-[1.4fr_1fr_100px_42px] table-row items-center" key={item.id}><div><b>{item.name}</b><div className="text-xs text-slate-500 font-mono mt-1">{item.target} · {item.scan_type}</div></div><div className="text-xs text-slate-400">Следующий запуск<br/><span className="text-slate-200">{new Date(item.next_run_at).toLocaleString("ru-RU")}</span></div><span className={`status ${item.enabled ? "ok" : "warn"}`}>{item.enabled ? "Активно" : "Пауза"}</span><button aria-label="Удалить" onClick={()=>remove.mutate(item.id)} className="text-slate-500 hover:text-red-400"><Trash2 size={17}/></button></div>)}
-      </section>
-    </div>
-  </div>;
+import {FormEvent,useState} from "react";
+import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
+import {CalendarClock,Clock3,Plus,Radar,ShieldCheck,Trash2} from "lucide-react";
+import {api} from "@/lib/api";
+const cadence=(m:number)=>m<60?`каждые ${m} мин.`:m%1440===0?`каждые ${m/1440} дн.`:`каждые ${m/60} ч.`;
+export default function SchedulesPage(){
+ const qc=useQueryClient();const schedules=useQuery({queryKey:["schedules"],queryFn:api.getSchedules});
+ const [form,setForm]=useState({name:"Полный аудит сервера",target:"192.168.3.86",scan_type:"full",interval_minutes:1440,enabled:true});
+ const refresh=()=>qc.invalidateQueries({queryKey:["schedules"]});
+ const create=useMutation({mutationFn:api.createSchedule,onSuccess:refresh});const remove=useMutation({mutationFn:api.deleteSchedule,onSuccess:refresh});
+ const submit=(e:FormEvent)=>{e.preventDefault();create.mutate(form)};const rows=schedules.data||[];
+ return <div className="space-y-6 max-w-[1500px] mx-auto">
+  <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4"><div><div className="eyebrow">Автоматизация аудита</div><h1>Расписания сканирования</h1><p>Регулярный контроль сети без ручного запуска и потерянных задач.</p></div><div className="flex gap-3"><div className="panel px-4 py-3"><span className="text-xs text-slate-500">Всего</span><b className="block text-xl">{rows.length}</b></div><div className="panel px-4 py-3"><span className="text-xs text-slate-500">Активно</span><b className="block text-xl text-emerald-400">{rows.filter((x:any)=>x.enabled).length}</b></div></div></header>
+  <div className="grid grid-cols-1 xl:grid-cols-[420px_1fr] gap-6 items-start">
+   <form className="panel overflow-hidden" onSubmit={submit}><div className="p-5 border-b border-slate-800 bg-gradient-to-r from-cyan-500/10 to-transparent flex gap-3 items-center"><div className="h-10 w-10 rounded-xl bg-cyan-500/10 grid place-items-center"><CalendarClock className="text-cyan-400"/></div><div><b>Новое расписание</b><p className="text-xs text-slate-500">Минимальный интервал — 15 минут</p></div></div><div className="p-5 space-y-4">
+    <label className="block text-xs text-slate-400">Название<input className="input mt-2 w-full" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required/></label>
+    <label className="block text-xs text-slate-400">IP, подсеть или подтверждённый домен<input className="input mt-2 w-full font-mono" value={form.target} onChange={e=>setForm({...form,target:e.target.value})} required/></label>
+    <label className="block text-xs text-slate-400">Профиль<select className="input mt-2 w-full" value={form.scan_type} onChange={e=>setForm({...form,scan_type:e.target.value})}><option value="discovery">Обнаружение устройств</option><option value="fingerprint">Инвентаризация сервисов</option><option value="host_scan">Аудит одного хоста</option><option value="full">Глубокий аудит: TCP + UDP + NSE + Nuclei</option></select></label>
+    <label className="block text-xs text-slate-400">Периодичность<select className="input mt-2 w-full" value={form.interval_minutes} onChange={e=>setForm({...form,interval_minutes:Number(e.target.value)})}><option value={60}>Каждый час</option><option value={360}>Каждые 6 часов</option><option value={720}>Каждые 12 часов</option><option value={1440}>Ежедневно</option><option value={10080}>Еженедельно</option></select></label>
+    <button className="btn-primary w-full flex justify-center gap-2" disabled={create.isPending}><Plus size={17}/>{create.isPending?"Создание…":"Создать расписание"}</button>{create.error&&<p className="text-xs text-red-400">{(create.error as Error).message}</p>}
+   </div></form>
+   <section className="space-y-3">{schedules.isLoading?<div className="panel p-10 text-center text-slate-500">Загрузка расписаний…</div>:rows.length===0?<div className="panel p-12 text-center"><Clock3 className="mx-auto text-slate-600 mb-3"/><b>Расписаний пока нет</b><p className="text-sm text-slate-500 mt-1">Создайте первое автоматическое задание слева.</p></div>:rows.map((item:any)=><article className="panel p-5 grid grid-cols-1 md:grid-cols-[1fr_190px_150px_42px] gap-4 items-center hover:border-cyan-900 transition" key={item.id}><div className="flex gap-3 items-start"><div className="h-9 w-9 rounded-lg bg-slate-800 grid place-items-center shrink-0">{item.scan_type==="full"?<ShieldCheck size={17} className="text-violet-400"/>:<Radar size={17} className="text-cyan-400"/>}</div><div><b>{item.name}</b><p className="font-mono text-xs text-slate-500 mt-1">{item.target}</p><span className="text-[10px] uppercase tracking-wider text-slate-600">{item.scan_type}</span></div></div><div><span className="text-[10px] uppercase text-slate-600">Следующий запуск</span><p className="text-sm mt-1">{new Date(item.next_run_at).toLocaleString("ru-RU")}</p></div><div><span className={`status ${item.enabled?"ok":"warn"}`}>{item.enabled?"Активно":"Пауза"}</span><p className="text-xs text-slate-500 mt-2">{cadence(item.interval_minutes)}</p></div><button aria-label="Удалить расписание" onClick={()=>remove.mutate(item.id)} className="h-9 w-9 rounded-lg hover:bg-red-950 text-slate-600 hover:text-red-400 grid place-items-center"><Trash2 size={17}/></button></article>)}</section>
+  </div>
+ </div>;
 }
