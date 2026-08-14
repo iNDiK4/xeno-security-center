@@ -27,6 +27,7 @@ class ScanCreate(BaseModel):
     target: str = Field(..., description="Цель сканирования: IP, CIDR или домен")
     scan_type: ScanTypeEnum
     config: Optional[dict] = None
+    policy_id: Optional[uuid.UUID] = None
 
 
 class ScanResponse(BaseModel):
@@ -43,6 +44,8 @@ class ScanResponse(BaseModel):
     progress: int = 0
     phase: Optional[str] = None
     degraded: bool = False
+    policy_id: Optional[uuid.UUID] = None
+    coverage_json: Optional[dict] = None
 
     model_config = {"from_attributes": True}
 

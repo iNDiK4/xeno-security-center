@@ -28,7 +28,7 @@ class NucleiScanner(BaseScanner):
         return []
 
     async def scan(self, target: str, scan_type: str, config: dict | None = None) -> List[Finding]:
-        loop = asyncio.get_event_loop()
+        self.reset_artifact()
         findings = []
         cmd = ["nuclei", "-u", target, "-jsonl", "-automatic-scan", "-rate-limit", "50", "-concurrency", "10", "-timeout", "10", "-retries", "1"]
         severity = ""
@@ -40,6 +40,7 @@ class NucleiScanner(BaseScanner):
                 *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
             )
             stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=600)
+            self.artifact_bytes=stdout; self.artifact_extension="jsonl"; self.artifact_content_type="application/x-ndjson"
             if proc.returncode != 0 and not stdout:
                 logger.error(f"Nuclei stderr: {stderr.decode()}")
                 return findings

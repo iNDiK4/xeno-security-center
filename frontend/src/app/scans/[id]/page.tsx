@@ -29,6 +29,7 @@ export default function ScanDetailPage() {
     queryKey: ['scan-findings', scanId],
     queryFn: () => api.findings.list({ scan_id: scanId, page: 1, limit: 100 }),
   });
+  const {data:execution}=useQuery({queryKey:['scan-execution',scanId],queryFn:()=>api.scans.execution(scanId),refetchInterval:5000});
 
   const { data: assetsData } = useQuery({
     queryKey: ['assets', 'all'],
@@ -101,13 +102,19 @@ export default function ScanDetailPage() {
           <div className="mt-4">
             <div className="flex items-center gap-2 text-sm text-blue-400 mb-2">
               <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
-              Скан выполняется — Nmap → Nuclei → Trivy
+              {scan.phase||'Скан выполняется'} · {scan.progress||0}%
             </div>
             <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-              <div className="h-full bg-blue-500 rounded-full animate-pulse" style={{ width: '45%' }} />
+              <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${scan.progress||0}%` }} />
             </div>
           </div>
         )}
+      </div>
+
+      <div className="bg-[#0f172a] border border-[#1f2937] rounded-xl p-6 space-y-4">
+        <div className="flex items-center justify-between"><h2 className="font-semibold">Конвейер и покрытие</h2><span className="text-xs text-slate-500">{execution?.coverage?.completed||0}/{execution?.coverage?.engines_total||0} движков завершено</span></div>
+        <div className="grid gap-2 md:grid-cols-2">{(execution?.engines||[]).map((run:any)=><div key={run.id} className="rounded-lg border border-[#263247] bg-[#0b1322] p-3"><div className="flex justify-between"><span className="font-mono text-sm text-cyan-300">{run.engine}</span><span className={`text-xs ${run.status==='completed'?'text-emerald-400':run.status==='failed'?'text-red-400':run.status==='skipped'?'text-yellow-400':'text-blue-400'}`}>{run.status}</span></div><div className="mt-1 text-xs text-slate-500">Находок: {run.findings} · прогресс {run.progress}%</div>{run.error&&<div className="mt-2 text-xs text-yellow-300">{run.error}</div>}</div>)}</div>
+        {(execution?.artifacts||[]).length>0&&<div><div className="mb-2 text-xs uppercase tracking-wider text-slate-500">Проверяемые артефакты</div><div className="space-y-2">{execution.artifacts.map((a:any)=><a key={a.id} href={`/api/scans/${scanId}/artifacts/${a.id}`} className="flex justify-between rounded border border-[#263247] px-3 py-2 text-sm hover:border-cyan-700"><span>{a.engine} · {a.filename}</span><span className="font-mono text-xs text-slate-500">{a.sha256.slice(0,12)}… · {a.size_bytes} B</span></a>)}</div></div>}
       </div>
 
       {/* Findings */}

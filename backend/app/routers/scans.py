@@ -3,15 +3,17 @@ import uuid
 import socket
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from sqlalchemy import select, func, update, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.scan import ScanJob, ScanTypeEnum, ScanStatusEnum, ScanEngineRun
+from app.models.scan import ScanJob, ScanTypeEnum, ScanStatusEnum, ScanEngineRun, ScanPolicy, ScanArtifact, ScanCoverage
 from app.models.finding import Finding
 from app.schemas.scan import ScanCreate, ScanResponse, ScanListResponse
 from app.config import settings
 from app.models.external_scope import ExternalScope
+from app.services.scan_artifacts import verified_artifact_path, remove_artifact_files
 
 router = APIRouter(prefix="/api/scans", tags=["Сканирование"])
 
@@ -43,7 +45,12 @@ async def create_scan(body: ScanCreate, db: AsyncSession = Depends(get_db)):
     if not await _is_target_allowed(body.target,db):
         raise HTTPException(status_code=403, detail="Цель не входит во внутренние сети или подтверждённый внешний контур")
 
-    job = ScanJob(target=body.target, scan_type=body.scan_type, config=body.config)
+    policy=None
+    if body.policy_id:
+        policy=(await db.execute(select(ScanPolicy).where(ScanPolicy.id==body.policy_id,ScanPolicy.enabled.is_(True)))).scalar_one_or_none()
+        if not policy:raise HTTPException(400,"Политика сканирования не найдена или отключена")
+        if policy.scan_type!=body.scan_type:raise HTTPException(400,"Тип задачи не соответствует выбранной политике")
+    job = ScanJob(target=body.target, scan_type=body.scan_type, config=body.config,policy_id=body.policy_id)
     db.add(job)
     await db.commit()
     await db.refresh(job)
@@ -53,6 +60,32 @@ async def create_scan(body: ScanCreate, db: AsyncSession = Depends(get_db)):
     run_scan_task.send(str(job.id))
 
     return job
+
+@router.get("/policies/catalog")
+async def list_policies(db:AsyncSession=Depends(get_db)):
+    rows=(await db.execute(select(ScanPolicy).where(ScanPolicy.enabled.is_(True)).order_by(ScanPolicy.name))).scalars().all()
+    return [{"id":str(x.id),"slug":x.slug,"name":x.name,"description":x.description,"scan_type":x.scan_type.value,"engines":x.engines,"engine_config":x.engine_config or {},"timeout_seconds":x.timeout_seconds,"built_in":x.built_in} for x in rows]
+
+@router.get("/{scan_id}/execution")
+async def scan_execution(scan_id:uuid.UUID,db:AsyncSession=Depends(get_db)):
+    job=(await db.execute(select(ScanJob).where(ScanJob.id==scan_id))).scalar_one_or_none()
+    if not job:raise HTTPException(404,"Скан не найден")
+    runs=(await db.execute(select(ScanEngineRun).where(ScanEngineRun.scan_id==scan_id).order_by(ScanEngineRun.started_at))).scalars().all()
+    coverage=(await db.execute(select(ScanCoverage).where(ScanCoverage.scan_id==scan_id).order_by(ScanCoverage.engine))).scalars().all()
+    artifacts=(await db.execute(select(ScanArtifact).where(ScanArtifact.scan_id==scan_id).order_by(ScanArtifact.created_at))).scalars().all()
+    return {"policy_id":str(job.policy_id) if job.policy_id else None,"coverage":job.coverage_json or {},
+      "engines":[{"id":str(x.id),"engine":x.engine,"status":x.status,"progress":x.progress,"findings":x.findings_count,"error":x.error_message,"started_at":x.started_at,"completed_at":x.completed_at,"metadata":x.metadata_json or {}} for x in runs],
+      "coverage_detail":[{"engine":x.engine,"status":x.status,"attempted":x.attempted,"succeeded":x.succeeded,"discovered":x.discovered,"findings":x.findings,"limitations":x.limitations or []} for x in coverage],
+      "artifacts":[{"id":str(x.id),"engine":x.engine,"kind":x.kind,"filename":x.filename,"content_type":x.content_type,"sha256":x.sha256,"size_bytes":x.size_bytes,"created_at":x.created_at,"expires_at":x.expires_at} for x in artifacts]}
+
+@router.get("/{scan_id}/artifacts/{artifact_id}")
+async def download_artifact(scan_id:uuid.UUID,artifact_id:uuid.UUID,db:AsyncSession=Depends(get_db)):
+    row=(await db.execute(select(ScanArtifact).where(ScanArtifact.id==artifact_id,ScanArtifact.scan_id==scan_id))).scalar_one_or_none()
+    if not row:raise HTTPException(404,"Артефакт не найден")
+    try:path=verified_artifact_path(row)
+    except FileNotFoundError:raise HTTPException(410,"Файл артефакта удалён по политике хранения")
+    except ValueError:raise HTTPException(409,"Проверка целостности артефакта не пройдена")
+    return FileResponse(path,media_type=row.content_type,filename=row.filename,headers={"X-Content-SHA256":row.sha256})
 
 
 @router.get("", response_model=ScanListResponse)
@@ -113,6 +146,8 @@ async def delete_scan(scan_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     job = (await db.execute(select(ScanJob).where(ScanJob.id == scan_id))).scalar_one_or_none()
     if not job:
         raise HTTPException(status_code=404, detail="Скан не найден")
+    artifacts=(await db.execute(select(ScanArtifact).where(ScanArtifact.scan_id==scan_id))).scalars().all()
+    remove_artifact_files(list(artifacts))
     await db.execute(delete(Finding).where(Finding.scan_id == scan_id))
     await db.delete(job)
     await db.commit()

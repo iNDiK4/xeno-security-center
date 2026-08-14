@@ -64,7 +64,9 @@ export const scans = {
   list: (params?: { page?: number; limit?: number }) =>
     fetchApi<any>('/scans' + (params ? `?page=${params.page}&page_size=${params.limit}` : '')),
   get: (id: string) => fetchApi<any>(`/scans/${id}`),
-  create: (data: { target: string; scan_type: string; config?: any }) =>
+  execution: (id:string) => fetchApi<any>(`/scans/${id}/execution`),
+  policies: () => fetchApi<any[]>('/scans/policies/catalog'),
+  create: (data: { target: string; scan_type: string; config?: any; policy_id?:string }) =>
     fetchApi<any>('/scans', { method: 'POST', body: data }),
   cancel: (id: string) => fetchApi(`/scans/${id}/cancel`, { method: 'POST' }),
   delete: (id: string) => fetchApi(`/scans/${id}`, { method: 'DELETE' }),

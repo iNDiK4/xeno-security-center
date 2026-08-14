@@ -48,12 +48,16 @@ def build_registry() -> ScannerRegistry:
     from app.scanners.trivy import TrivyScanner
     from app.scanners.zap import ZAPScanner
     from app.scanners.greenbone import GreenboneScanner
+    from app.scanners.naabu import NaabuScanner
+    from app.scanners.httpx_probe import HttpxScanner
+    from app.scanners.syft_grype import SyftGrypeScanner
 
     registry.register(NmapScanner)
     registry.register(NucleiScanner)
     registry.register(TrivyScanner)
     registry.register(ZAPScanner)
     registry.register(GreenboneScanner)
+    registry.register(NaabuScanner); registry.register(HttpxScanner); registry.register(SyftGrypeScanner)
 
     return registry
 

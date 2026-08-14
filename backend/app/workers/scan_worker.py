@@ -3,6 +3,7 @@ import logging
 import uuid
 import os
 import hashlib
+import ipaddress
 from datetime import datetime
 
 import dramatiq
@@ -10,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import AsyncSessionLocal, engine
-from app.models.scan import ScanJob, ScanStatusEnum, ScanTypeEnum, ScanEngineRun
+from app.models.scan import ScanJob, ScanStatusEnum, ScanTypeEnum, ScanEngineRun, ScanPolicy, ScanCoverage
 from app.models.asset import Asset, AssetSoftware, ExposureChange
 from app.models.finding import Finding, FindingStatusEnum
 from app.models.service import NetworkService
@@ -20,6 +21,8 @@ from app.services.risk_engine import calculate_risk
 from app.services.cve_enrichment import enrich_finding
 from app.services.asset_resolver import resolve_asset
 from app.services.finding_ingestion import ingest_finding
+from app.services.scan_artifacts import persist_artifact
+from app.scanners.base import ScannerSkipped
 
 logger = logging.getLogger("scan_worker")
 
@@ -120,8 +123,11 @@ async def _run_scan(scan_id_str: str):
 
         try:
             # 2. Get scanners for this scan type
-            scanners = registry.get_scanners_for_type(job.scan_type)
+            policy=(await db.execute(select(ScanPolicy).where(ScanPolicy.id==job.policy_id,ScanPolicy.enabled.is_(True)))).scalar_one_or_none() if job.policy_id else None
+            scanners=[registry.get(name) for name in policy.engines] if policy else registry.get_scanners_for_type(job.scan_type)
+            policy_config=dict(policy.engine_config or {}) if policy else {}
             all_findings = []
+            discovered_count = 0
 
             # 3. Discovery phase
             if job.scan_type in (ScanTypeEnum.discovery, ScanTypeEnum.full,
@@ -129,6 +135,7 @@ async def _run_scan(scan_id_str: str):
                 for scanner in scanners:
                     if scanner.name == "nmap":
                         assets = await scanner.discover(job.target)
+                        discovered_count=len(assets)
                         for asset in assets:
                             await _get_or_create_asset(db, asset.ip_address, asset.hostname,
                                                        asset.mac_address, tags=asset.tags, scan_id=scan_id)
@@ -156,11 +163,17 @@ async def _run_scan(scan_id_str: str):
                 if scanner.name == "nmap" and job.scan_type in (
                     ScanTypeEnum.discovery, ScanTypeEnum.fingerprint
                 ):
+                    now=datetime.utcnow(); run=ScanEngineRun(scan_id=scan_id,engine="nmap",status="completed",progress=100,findings_count=0,started_at=job.started_at,completed_at=now,metadata_json={"phase":job.scan_type.value})
+                    coverage=ScanCoverage(scan_id=scan_id,engine="nmap",target_kind="network" if "/" in job.target else "host",attempted=1,succeeded=1,discovered=discovered_count,status="completed",started_at=job.started_at,completed_at=now)
+                    db.add_all([run,coverage]);await db.commit()
                     continue
                 run = ScanEngineRun(scan_id=scan_id, engine=scanner.name, status="running", progress=5, started_at=datetime.utcnow())
-                db.add(run); job.phase = f"scanning:{scanner.name}"; job.progress = 20 + int(index / max(len(scanners), 1) * 55); await db.commit()
+                try:attempted=max(1,ipaddress.ip_network(job.target,strict=False).num_addresses)
+                except ValueError:attempted=1
+                coverage=ScanCoverage(scan_id=scan_id,engine=scanner.name,target_kind="network" if "/" in job.target else "host",attempted=attempted,status="running",started_at=datetime.utcnow())
+                db.add_all([run,coverage]); job.phase = f"scanning:{scanner.name}"; job.progress = 20 + int(index / max(len(scanners), 1) * 55); await db.commit()
                 try:
-                    runtime_config = dict(job.config or {})
+                    runtime_config = {**policy_config,**dict(job.config or {})}
                     async def update_progress(progress: int, external_id: str):
                         run.progress = max(0, min(progress, 100)); run.external_id = external_id
                         job.progress = min(95, 20 + int((index + progress / 100) / max(len(scanners), 1) * 70))
@@ -170,12 +183,20 @@ async def _run_scan(scan_id_str: str):
                     findings = await scanner.scan(job.target, job.scan_type.value, runtime_config)
                     all_findings.extend(findings)
                     run.status = "completed"; run.progress = 100; run.findings_count = len(findings)
+                    coverage.status="completed";coverage.succeeded=attempted;coverage.findings=len(findings)
+                    if scanner.artifact_bytes is not None:
+                        artifact=persist_artifact(scan_id=scan_id,run_id=run.id,engine=scanner.name,data=scanner.artifact_bytes,extension=scanner.artifact_extension,content_type=scanner.artifact_content_type)
+                        db.add(artifact);run.metadata_json={**(run.metadata_json or {}),"artifact_sha256":artifact.sha256,"artifact_size":artifact.size_bytes}
+                except ScannerSkipped as skipped:
+                    run.status="skipped";run.progress=100;run.error_message=str(skipped)[:2000]
+                    coverage.status="skipped";coverage.limitations=[str(skipped)]
                 except Exception as engine_error:
                     logger.exception("Secondary engine %s failed", scanner.name)
                     run.status = "failed"; run.error_message = str(engine_error)[:2000]
+                    coverage.status="failed";coverage.limitations=[str(engine_error)[:500]]
                     engine_failures.append(scanner.name)
                 finally:
-                    run.completed_at = datetime.utcnow(); await db.commit()
+                    run.completed_at = datetime.utcnow();coverage.completed_at=datetime.utcnow();await db.commit()
                 await db.refresh(job)
                 if job.status == ScanStatusEnum.cancelled:
                     run.status = "cancelled"; run.completed_at = datetime.utcnow(); await db.commit()
@@ -218,6 +239,8 @@ async def _run_scan(scan_id_str: str):
             job.progress = 100
             job.phase = "completed"
             job.degraded = bool(engine_failures)
+            coverages=(await db.execute(select(ScanCoverage).where(ScanCoverage.scan_id==scan_id))).scalars().all()
+            job.coverage_json={"engines_total":len(coverages),"completed":sum(x.status=="completed" for x in coverages),"failed":sum(x.status=="failed" for x in coverages),"skipped":sum(x.status=="skipped" for x in coverages),"attempted":sum(x.attempted for x in coverages),"succeeded":sum(x.succeeded for x in coverages)}
             if engine_failures:
                 job.error_message = "Частичный результат: сбой движков " + ", ".join(engine_failures)
             await db.commit()

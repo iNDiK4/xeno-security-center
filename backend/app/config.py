@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     SESSION_COOKIE_SECURE: bool = True
     BOOTSTRAP_ADMIN_USERNAME: str = ""
     BOOTSTRAP_ADMIN_PASSWORD: str = ""
+    SCAN_ARTIFACT_DIR: str = "/var/lib/xeno/artifacts"
+    SCAN_ARTIFACT_RETENTION_DAYS: int = 30
+    ZAP_API_URL: str = "http://127.0.0.1:8090"
+    ZAP_API_KEY: str = ""
 
     class Config:
         env_file = ".env"

@@ -1,4 +1,5 @@
 import unittest
+import asyncio
 from datetime import datetime
 from app.models.finding import Finding, SeverityEnum
 from app.services.finding_ingestion import canonical_key, priority_for
@@ -9,6 +10,9 @@ from app.services.risk_engine import calculate_risk
 from app.services.audit_chain import entry_digest
 from app.models.audit_log import AuditLog
 from app.services.remediation import can_transition, default_due_at
+from app.scanners.naabu import NaabuScanner
+from app.scanners.httpx_probe import HttpxScanner
+from app.scanners.syft_grype import SyftGrypeScanner
 
 
 def finding(engine="nuclei", cves=None, title="TLS issue", risk=5.0):
@@ -66,6 +70,17 @@ class ProductCoreTests(unittest.TestCase):
         log=AuditLog(actor="admin",action="POST",resource="/api/test",status_code=200,details={"ok":True},occurred_at=datetime(2026,8,15))
         first=entry_digest(None,log);log.details={"ok":False}
         self.assertNotEqual(first,entry_digest(None,log))
+
+    def test_naabu_and_httpx_normalization(self):
+        ports=asyncio.run(NaabuScanner().parse_output('{"ip":"192.0.2.10","port":443}\n'))
+        web=asyncio.run(HttpxScanner().parse_output('{"url":"https://example.test","status_code":200,"tech":["nginx"]}\n'))
+        self.assertEqual(ports[0].scanner_engine,"naabu");self.assertIn("443",ports[0].title)
+        self.assertEqual(web[0].scanner_engine,"httpx");self.assertIn("nginx",web[0].description)
+
+    def test_grype_normalization_preserves_fix(self):
+        raw='{"matches":[{"vulnerability":{"id":"CVE-2026-9999","severity":"High","fix":{"versions":["2.0"]}},"artifact":{"name":"demo","version":"1.0"}}]}'
+        rows=asyncio.run(SyftGrypeScanner().parse_output(raw))
+        self.assertEqual(rows[0].cve_ids,["CVE-2026-9999"]);self.assertIn("2.0",rows[0].remediation)
 
 
 if __name__ == "__main__":

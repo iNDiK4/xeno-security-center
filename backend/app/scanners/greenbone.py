@@ -13,7 +13,7 @@ from gvm.transforms import EtreeTransform
 from app.config import settings
 from app.models.asset import Asset
 from app.models.finding import Finding, SeverityEnum
-from app.scanners.base import BaseScanner
+from app.scanners.base import BaseScanner, ScannerSkipped
 
 log = logging.getLogger(__name__)
 CVE_RE = re.compile(r"CVE-\d{4}-\d{4,}", re.I)
@@ -34,8 +34,9 @@ class GreenboneScanner(BaseScanner):
     async def fingerprint(self, target: str) -> List[Asset]: return []
 
     async def scan(self, target: str, scan_type: str, config: dict | None = None) -> List[Finding]:
+        self.reset_artifact()
         if not settings.GREENBONE_ENABLED:
-            return []
+            raise ScannerSkipped("Greenbone отключён конфигурацией")
         if not settings.GREENBONE_PASSWORD:
             raise RuntimeError("GREENBONE_PASSWORD is not configured")
         config = config or {}
@@ -55,6 +56,7 @@ class GreenboneScanner(BaseScanner):
         if status.lower() != "done":
             raise RuntimeError(f"Greenbone task ended as {status}")
         xml = await asyncio.to_thread(self._report, report_id)
+        self.artifact_bytes=xml.encode(); self.artifact_extension="xml"; self.artifact_content_type="application/xml"
         return await self.parse_output(xml)
 
     def _session(self):

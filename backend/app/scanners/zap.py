@@ -6,13 +6,13 @@ from typing import List
 
 import httpx
 
-from app.scanners.base import BaseScanner
+from app.scanners.base import BaseScanner, ScannerExecutionError
+from app.config import settings
 from app.models.asset import Asset
 from app.models.finding import Finding, SeverityEnum
 
 logger = logging.getLogger(__name__)
 
-ZAP_API = "http://localhost:8080"
 SEVERITY_MAP = {
     "High": SeverityEnum.high,
     "Medium": SeverityEnum.medium,
@@ -31,22 +31,30 @@ class ZAPScanner(BaseScanner):
         return []
 
     async def scan(self, target: str, scan_type: str, config: dict | None = None) -> List[Finding]:
+        self.reset_artifact()
         findings = []
         if not target.startswith("http"):
             target = f"https://{target}"
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
+            api={"apikey":settings.ZAP_API_KEY}
+            async with httpx.AsyncClient(timeout=15) as client:
                 # Start ZAP if not running
                 try:
-                    await client.get(f"{ZAP_API}/JSON/core/view/version")
+                    response=await client.get(f"{settings.ZAP_API_URL}/JSON/core/view/version/",params=api)
+                    response.raise_for_status()
                 except httpx.ConnectError:
-                    logger.warning("ZAP не запущен, пропускаем веб-скан")
-                    return findings
+                    raise ScannerExecutionError("ZAP API недоступен")
 
                 # Start new session
-                await client.get(f"{ZAP_API}/JSON/core/action/newSession/")
+                await client.get(f"{settings.ZAP_API_URL}/JSON/core/action/newSession/",params=api)
+                spider=await client.get(f"{settings.ZAP_API_URL}/JSON/spider/action/scan/",params={**api,"url":target,"maxChildren":"20","recurse":"true"})
+                spider_id=spider.json().get("scan")
+                for _ in range(60):
+                    spider_status=await client.get(f"{settings.ZAP_API_URL}/JSON/spider/view/status/",params={**api,"scanId":spider_id})
+                    if spider_status.json().get("status")=="100": break
+                    await asyncio.sleep(2)
                 # Run active scan
-                resp = await client.get(f"{ZAP_API}/JSON/ascan/action/scan/", params={"url": target})
+                resp = await client.get(f"{settings.ZAP_API_URL}/JSON/ascan/action/scan/", params={**api,"url": target})
                 scan_data = resp.json()
                 scan_id = scan_data.get("scan", "0")
 
@@ -54,20 +62,24 @@ class ZAPScanner(BaseScanner):
                 for _ in range(120):
                     await asyncio.sleep(5)
                     status = await client.get(
-                        f"{ZAP_API}/JSON/ascan/view/status/", params={"scanId": scan_id}
+                        f"{settings.ZAP_API_URL}/JSON/ascan/view/status/", params={**api,"scanId": scan_id}
                     )
                     if status.json().get("status") == "100":
                         break
 
                 # Fetch results
                 alerts_resp = await client.get(
-                    f"{ZAP_API}/JSON/core/view/alerts/", params={"baseurl": target}
+                    f"{settings.ZAP_API_URL}/JSON/core/view/alerts/", params={**api,"baseurl": target}
                 )
                 alerts = alerts_resp.json().get("alerts", [])
+                self.artifact_bytes=json.dumps({"target":target,"alerts":alerts},ensure_ascii=False).encode()
+                self.artifact_extension="json";self.artifact_content_type="application/json"
                 for alert in alerts:
                     findings.extend(self._parse_alert(alert))
+        except ScannerExecutionError:
+            raise
         except Exception as e:
-            logger.error(f"ZAP scan error: {e}")
+            raise ScannerExecutionError(f"ZAP scan error: {e}") from e
         return findings
 
     def _parse_alert(self, alert: dict) -> List[Finding]:

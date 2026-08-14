@@ -3,7 +3,7 @@ import json
 import logging
 from typing import List
 
-from app.scanners.base import BaseScanner
+from app.scanners.base import BaseScanner, ScannerSkipped, ScannerExecutionError
 from app.models.asset import Asset
 from app.models.finding import Finding, SeverityEnum
 
@@ -28,9 +28,11 @@ class TrivyScanner(BaseScanner):
         return []
 
     async def scan(self, target: str, scan_type: str, config: dict | None = None) -> List[Finding]:
-        loop = asyncio.get_event_loop()
+        self.reset_artifact()
         findings = []
-        scan_target = config.get("trivy_target", target) if config else target
+        scan_target = (config or {}).get("container_image") or (config or {}).get("trivy_target")
+        if not scan_target:
+            raise ScannerSkipped("Нужен явный config.container_image или config.trivy_target")
 
         # Determine scan mode
         mode = "filesystem"
@@ -49,6 +51,7 @@ class TrivyScanner(BaseScanner):
                 logger.error(f"Trivy error: {stderr.decode()}")
                 return findings
             raw = stdout.decode()
+            self.artifact_bytes=stdout; self.artifact_extension="json"; self.artifact_content_type="application/json"
             if raw.strip():
                 findings = await self.parse_output(raw)
                 for f in findings:

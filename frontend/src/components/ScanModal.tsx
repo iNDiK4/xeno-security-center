@@ -70,9 +70,15 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
   const [fieldError, setFieldError] = useState('');
   const [showRecent, setShowRecent] = useState(false);
   const [schedule, setSchedule] = useState(false);
+  const [policies,setPolicies]=useState<any[]>([]);
+  const [policyId,setPolicyId]=useState('');
   const modalRef = useRef<HTMLDivElement>(null);
 
   const validation = validateTarget(target);
+
+  useEffect(() => {
+    api.scans.policies().then(setPolicies).catch(()=>setPolicies([]));
+  }, []);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -103,7 +109,7 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
     setFieldError('');
     setSubmitting(true);
     try {
-      await api.scans.create({ target: target.trim(), scan_type: scanType, config: schedule ? { scheduled: true } : undefined });
+      await api.scans.create({ target: target.trim(), scan_type: scanType, policy_id:policyId||undefined, config: schedule ? { scheduled: true } : undefined });
       saveRecentTarget(target.trim());
       onClose();
     } catch (err: any) {
@@ -187,6 +193,14 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
           </div>
 
           {/* Scan type — select with descriptions */}
+          <div>
+            <label htmlFor="scan-policy" className="block text-sm text-slate-400 mb-1.5">Политика</label>
+            <select id="scan-policy" value={policyId} onChange={e=>{const id=e.target.value;setPolicyId(id);const p=policies.find(x=>x.id===id);if(p)setScanType(p.scan_type)}} className="w-full bg-[#0b1322] border border-[#1e293b] rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-cyan-500">
+              <option value="">Автоматическая по типу задачи</option>{policies.map(p=><option key={p.id} value={p.id}>{p.name} · {p.engines.join(' → ')}</option>)}
+            </select>
+            {policyId&&<p className="mt-1.5 text-xs text-slate-500">{policies.find(x=>x.id===policyId)?.description}</p>}
+          </div>
+
           <div>
             <label htmlFor="scan-type" className="block text-sm text-slate-400 mb-1.5">Тип сканирования</label>
             <select
