@@ -3,91 +3,67 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Network,
-  Server,
-  ShieldAlert,
-  Radar,
-  Activity,
-  FileText,
-  Settings,
-  ShieldCheck,
-  ChevronRight,
-  KeyRound,
-  CalendarClock,
-  Globe2,
-  Wrench,
-  BookOpenCheck,
-  History,
-  BellRing,
-  ClipboardCheck,
-  RadioTower,
-  Tags,
+  Activity, BellRing, BookOpenCheck, CalendarClock, ClipboardCheck, FileText,
+  Globe2, History, KeyRound, LayoutDashboard, Network, Radar, RadioTower,
+  Server, Settings, ShieldAlert, ShieldCheck, Tags, Wrench, X,
 } from 'lucide-react';
 
-const NAV_ITEMS = [
-  { href: '/intelligence', label: 'Vulnerability Intelligence', icon: BookOpenCheck },
-  { href: '/remediation', label: 'Устранение и SLA', icon: Wrench },
-  { href: '/risk-exceptions', label: 'Исключения риска', icon: ClipboardCheck },
-  { href: '/network', label: 'Карта сети', icon: Network },
-  { href: '/assets', label: 'Активы', icon: Server },
-  { href: '/asset-governance', label: 'Группы и идентичность', icon: Tags },
-  { href: '/exposure-changes', label: 'Изменения поверхности', icon: History },
-  { href: '/findings', label: 'Уязвимости', icon: ShieldAlert },
-  { href: '/scans', label: 'Сканирование', icon: Radar },
-  { href: '/access', label: 'Доверенный доступ', icon: KeyRound },
-  { href: '/collectors', label: 'Коллекторы площадок', icon: RadioTower },
-  { href: '/external', label: 'Внешний контур', icon: Globe2 },
-  { href: '/schedules', label: 'Расписания', icon: CalendarClock },
-  { href: '/notifications', label: 'Уведомления', icon: BellRing },
-  { href: '/monitoring', label: 'Мониторинг', icon: Activity },
-  { href: '/reports', label: 'Отчёты', icon: FileText },
-  { href: '/settings', label: 'Настройки', icon: Settings },
+const GROUPS = [
+  { label: 'Обзор', items: [
+    { href: '/monitoring', label: 'Центр управления', icon: LayoutDashboard },
+    { href: '/network', label: 'Карта инфраструктуры', icon: Network },
+  ]},
+  { label: 'Поверхность атаки', items: [
+    { href: '/assets', label: 'Активы', icon: Server },
+    { href: '/asset-governance', label: 'Группы и идентичность', icon: Tags },
+    { href: '/external', label: 'Внешний контур', icon: Globe2 },
+    { href: '/exposure-changes', label: 'История изменений', icon: History },
+  ]},
+  { label: 'Уязвимости', items: [
+    { href: '/findings', label: 'Находки', icon: ShieldAlert },
+    { href: '/intelligence', label: 'База уязвимостей', icon: BookOpenCheck },
+    { href: '/remediation', label: 'Устранение и SLA', icon: Wrench },
+    { href: '/risk-exceptions', label: 'Исключения риска', icon: ClipboardCheck },
+  ]},
+  { label: 'Операции', items: [
+    { href: '/scans', label: 'Сканирования', icon: Radar },
+    { href: '/schedules', label: 'Расписания', icon: CalendarClock },
+    { href: '/collectors', label: 'Коллекторы', icon: RadioTower },
+    { href: '/notifications', label: 'Уведомления', icon: BellRing },
+    { href: '/reports', label: 'Отчёты', icon: FileText },
+  ]},
+  { label: 'Управление', items: [
+    { href: '/access', label: 'Доверенный доступ', icon: KeyRound },
+    { href: '/settings', label: 'Настройки', icon: Settings },
+  ]},
 ];
 
-export default function Sidebar() {
+export default function Sidebar({open=false,onClose}:{open?:boolean;onClose?:()=>void}) {
   const pathname = usePathname();
-
-  return (
-    <aside className="w-60 shrink-0 border-r border-[#1f2937] bg-[#0d1220] flex flex-col overflow-y-auto">
-      <div className="px-4 pt-4 pb-3">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-[#6b7280]">Навигация</p>
+  return <>
+    {open && <button aria-label="Закрыть меню" onClick={onClose} className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"/>}
+    <aside className={`app-sidebar ${open?'translate-x-0':'-translate-x-full'} lg:translate-x-0`}>
+      <div className="flex h-16 items-center gap-3 border-b border-white/[.07] px-4">
+        <div className="brand-mark"><ShieldCheck size={19}/></div>
+        <div className="min-w-0"><div className="text-[13px] font-bold tracking-[.08em] text-white">XENO</div><div className="text-[9px] font-medium uppercase tracking-[.18em] text-slate-500">Security Center</div></div>
+        <button aria-label="Закрыть" onClick={onClose} className="ml-auto text-slate-500 hover:text-white lg:hidden"><X size={18}/></button>
       </div>
-      <nav className="flex-1 px-2 space-y-0.5">
-        {NAV_ITEMS.map((item) => {
-          const active = pathname === item.href || (item.href !== '/network' && pathname.startsWith(item.href));
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`group flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors ${
-                active
-                  ? 'bg-blue-500/10 text-blue-400 border-l-2 border-blue-500'
-                  : 'text-[#9ca3af] border-l-2 border-transparent hover:bg-[#111827] hover:text-slate-200'
-              }`}
-            >
-              <Icon size={16} className={active ? 'text-blue-400' : 'text-[#6b7280] group-hover:text-slate-300'} />
-              <span className="flex-1">{item.label}</span>
-              {active && <ChevronRight size={14} className="text-blue-400" />}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 overflow-y-auto px-2.5 py-4">
+        {GROUPS.map(group=><section key={group.label} className="mb-5">
+          <h2 className="mb-1.5 px-2.5 text-[9px] font-semibold uppercase tracking-[.2em] text-slate-600">{group.label}</h2>
+          <div className="space-y-0.5">{group.items.map(item=>{
+            const active=pathname===item.href||pathname.startsWith(`${item.href}/`);const Icon=item.icon;
+            return <Link onClick={onClose} key={item.href} href={item.href} className={`nav-item ${active?'active':''}`}><Icon size={15}/><span>{item.label}</span>{active&&<span className="ml-auto h-1.5 w-1.5 rounded-full bg-sky-400"/>}</Link>
+          })}</div>
+        </section>)}
       </nav>
-      <div className="p-3 border-t border-[#1f2937] space-y-3">
-        <div className="rounded-md border border-[#1f2937] bg-[#111827] p-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={14} className="text-[#22c55e]" />
-            <span className="text-xs font-medium text-slate-200">Сканер-агент</span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[#6b7280]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e] animate-pulse" />
-            готов к заданиям
-          </div>
+      <div className="border-t border-white/[.07] p-3">
+        <div className="rounded-md border border-emerald-500/15 bg-emerald-500/[.04] px-3 py-2.5">
+          <div className="flex items-center gap-2 text-[11px] font-medium text-slate-300"><Activity size={13} className="text-emerald-400"/>Контур активен</div>
+          <div className="mt-1.5 flex items-center gap-2 text-[10px] text-slate-600"><span className="status-dot status-dot-ok"/>Сервисы под наблюдением</div>
         </div>
-        <p className="text-[10px] text-[#4b5563] px-1">
-          XENO Security 1.3<br />защищённый контур управления
-        </p>
+        <div className="mt-3 flex justify-between px-1 font-mono text-[9px] text-slate-700"><span>SELF-HOSTED</span><span>v1.4</span></div>
       </div>
     </aside>
-  );
+  </>;
 }

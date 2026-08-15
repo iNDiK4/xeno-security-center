@@ -1,147 +1,48 @@
-"use client";
+'use client';
+import Link from 'next/link';
+import {useQuery} from '@tanstack/react-query';
+import {Activity,AlertTriangle,ArrowUpRight,Database,HardDrive,Network,Radar,Server,ShieldAlert,ShieldCheck} from 'lucide-react';
+import {api,securitySettings} from '@/lib/api';
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api, securitySettings } from '@/lib/api';
-import { Activity, Server, ShieldAlert, Radar, Radio, Database, HardDrive } from 'lucide-react';
+const sev:{[key:string]:string}={critical:'#fb7185',high:'#fb923c',medium:'#facc15',low:'#38bdf8',info:'#64748b'};
+const labels:{[key:string]:string}={critical:'Критические',high:'Высокие',medium:'Средние',low:'Низкие',info:'Инфо'};
+const checkLabels:{[key:string]:string}={postgresql:'PostgreSQL',redis:'Очередь Redis',scan_pipeline:'Конвейер сканирования',greenbone:'Greenbone',artifact_storage:'Хранилище',backup:'Резервные копии'};
 
-export default function MonitoringPage() {
-  const [monitoring, setMonitoring] = useState(true);
+function age(value:string){const sec=(Date.now()-new Date(value).getTime())/1000;if(sec<60)return 'только что';if(sec<3600)return `${Math.floor(sec/60)} мин назад`;if(sec<86400)return `${Math.floor(sec/3600)} ч назад`;return new Date(value).toLocaleDateString('ru-RU')}
+function stateLabel(v:string){return v==='completed'?'Завершён':v==='running'?'Выполняется':v==='pending'?'В очереди':v==='failed'?'Ошибка':'Отменён'}
 
-  const { data: scansData } = useQuery({
-    queryKey: ['monitor', 'scans'],
-    queryFn: () => api.scans.list({ page: 1, limit: 10 }),
-    refetchInterval: monitoring ? 10000 : undefined,
-  });
+export default function MonitoringPage(){
+ const summary=useQuery({queryKey:['dashboard-summary'],queryFn:api.getDashboardSummary,refetchInterval:30000});
+ const trend=useQuery({queryKey:['risk-trend'],queryFn:api.getRiskTrend,refetchInterval:60000});
+ const vulnerable=useQuery({queryKey:['top-vulnerable'],queryFn:api.getTopVulnerable,refetchInterval:60000});
+ const health=useQuery({queryKey:['system-health'],queryFn:securitySettings.systemHealth,refetchInterval:30000});
+ const scans=useQuery({queryKey:['dashboard-scans'],queryFn:()=>api.scans.list({page:1,limit:100}),refetchInterval:15000});
+ const s=summary.data,risk=s?.risk_distribution||{},active=(scans.data?.items||[]).filter((x:any)=>x.status==='running'||x.status==='pending').length;
+ const trendRows:any[]=trend.data||[], vulnerableRows:any[]=vulnerable.data||[];
+ const maxTrend=Math.max(1,...trendRows.map((x:any)=>x.avg_risk||0));
+ if(summary.isLoading)return <div className="space-y-4"><div className="h-16 animate-pulse rounded-lg bg-white/[.025]"/><div className="grid gap-3 md:grid-cols-4">{[1,2,3,4].map(x=><div key={x} className="h-28 animate-pulse rounded-lg bg-white/[.025]"/>)}</div></div>;
+ return <div className="mx-auto max-w-[1680px] space-y-5">
+  <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><div className="eyebrow">Security operations overview</div><h1>Центр управления</h1><p>Сводка состояния инфраструктуры, уязвимостей и конвейера аудита.</p></div><div className="flex items-center gap-2 text-[11px] text-slate-600"><Activity size={13} className="text-emerald-400"/>Обновлено {new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</div></header>
 
-  const { data: findingsData } = useQuery({
-    queryKey: ['monitor', 'findings'],
-    queryFn: () => api.findings.list({ page: 1, limit: 20 }),
-    refetchInterval: monitoring ? 15000 : undefined,
-  });
+  <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+   <Metric icon={<Server/>} label="Активы под контролем" value={s?.total_assets||0} note="в едином реестре" href="/assets"/>
+   <Metric icon={<ShieldAlert/>} label="Открытые находки" value={s?.total_findings||0} note={`${risk.critical||0} критических`} tone={(risk.critical||0)>0?'danger':'normal'} href="/findings"/>
+   <Metric icon={<Radar/>} label="Активные задания" value={active} note={active?'выполняются сейчас':'очередь свободна'} tone={active?'accent':'normal'} href="/scans"/>
+   <Metric icon={<Activity/>} label="Средний риск" value={(s?.average_risk_score||0).toFixed(1)} note="по шкале 0–10" tone={(s?.average_risk_score||0)>=7?'danger':'normal'}/>
+  </section>
 
-  const { data: assetsData } = useQuery({
-    queryKey: ['monitor', 'assets'],
-    queryFn: () => api.assets.list({ page: 1, limit: 50 }),
-    refetchInterval: monitoring ? 30000 : undefined,
-  });
-  const {data:health}=useQuery({queryKey:['system-health'],queryFn:securitySettings.systemHealth,refetchInterval:30000});
+  <section className="grid gap-4 xl:grid-cols-[1.55fr_.85fr]">
+   <div className="panel overflow-hidden"><div className="panel-title"><div><b className="text-[13px]">Профиль риска</b><span>Распределение активных находок по критичности</span></div><Link className="text-[11px] text-sky-500 hover:text-sky-300" href="/findings">Все находки →</Link></div><div className="grid gap-5 p-4 lg:grid-cols-[1fr_1.4fr] lg:p-5"><div className="space-y-2">{Object.keys(sev).map(k=>{const count=risk[k]||0,total=Math.max(1,s?.total_findings||0);return <div key={k} className="grid grid-cols-[92px_1fr_38px] items-center gap-3"><span className="text-[11px] text-slate-500">{labels[k]}</span><div className="h-1.5 overflow-hidden rounded-full bg-white/[.05]"><div className="h-full rounded-full" style={{width:`${count/total*100}%`,background:sev[k]}}/></div><b className="text-right font-mono text-[11px] text-slate-300">{count}</b></div>})}</div><div><div className="mb-3 flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-600"><span>Динамика риска · 30 дней</span><span>MAX {maxTrend.toFixed(1)}</span></div><div className="flex h-28 items-end gap-1 border-b border-l border-white/[.07] px-2 pt-3">{trendRows.length?trendRows.map((x:any)=><div key={x.date} title={`${x.date}: ${x.avg_risk}`} className="min-w-1 flex-1 rounded-t-sm bg-sky-400/55 transition hover:bg-sky-300" style={{height:`${Math.max(4,x.avg_risk/maxTrend*100)}%`}}/>):<div className="m-auto text-[11px] text-slate-700">Недостаточно исторических данных</div>}</div></div></div></div>
 
-  const scans = (scansData?.items || []) as any[];
-  const findings = (findingsData?.items || []) as any[];
-  const assets = (assetsData?.items || []) as any[];
+   <div className="panel overflow-hidden"><div className="panel-title"><div><b className="text-[13px]">Состояние платформы</b><span>Критические внутренние зависимости</span></div><span className={`status ${health.data?.status==='ok'?'ok':'warn'}`}>{health.data?.status==='ok'?'Штатно':'Внимание'}</span></div><div className="divide-y divide-white/[.055]">{Object.entries(health.data?.checks||{}).map(([name,value]:any)=><div key={name} className="flex items-center gap-3 px-4 py-3"><span className={`status-dot ${value.status==='ok'?'status-dot-ok':value.status==='disabled'?'':'status-dot-warn'}`}/><div className="min-w-0 flex-1"><div className="text-[12px] text-slate-300">{checkLabels[name]||name}</div><div className="truncate text-[10px] text-slate-650">{value.detail||value.socket||statusDetail(name,value)}</div></div><span className="font-mono text-[9px] uppercase text-slate-600">{value.status}</span></div>)}</div></div>
+  </section>
 
-  const criticalFindings = findings.filter(f => f.severity === 'critical').length;
-  const runningScans = scans.filter(s => s.status === 'running').length;
-
-  // Event timeline: mix of recent scans + findings
-  const events = [
-    ...scans.map((s: any) => ({
-      id: `scan-${s.id}`,
-      type: 'scan',
-      title: `Скан ${s.target}`,
-      detail: s.status === 'completed' ? `Завершён: ${s.findings_count} находок` :
-             s.status === 'running' ? 'Выполняется...' :
-             s.status === 'failed' ? 'Ошибка' : 'Ожидает',
-      time: s.created_at,
-    })),
-    ...findings.slice(0, 10).map((f: any) => ({
-      id: `finding-${f.id}`,
-      type: 'finding',
-      title: f.title,
-      detail: `${f.scanner_engine}${f.cve_ids?.length ? ' · ' + f.cve_ids[0] : ''}`,
-      time: f.created_at,
-    })),
-  ]
-    .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
-    .slice(0, 20);
-
-  const typeIcon = (t: string) => {
-    if (t === 'scan') return <Radar size={14} className="text-blue-400" />;
-    return <ShieldAlert size={14} className="text-orange-400" />;
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold flex items-center gap-2">
-          <Activity size={20} className="text-blue-400" />
-          Непрерывный мониторинг
-        </h1>
-        <button
-          onClick={() => setMonitoring(v => !v)}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            monitoring
-              ? 'bg-green-600/20 border border-green-500/50 text-green-400'
-              : 'bg-[#0f172a] border border-[#1f2937] text-slate-400'
-          }`}
-        >
-          <span className={`w-2 h-2 rounded-full ${monitoring ? 'bg-green-400 animate-pulse' : 'bg-slate-500'}`} />
-          {monitoring ? 'Мониторинг активен' : 'Мониторинг выключен'}
-        </button>
-      </div>
-
-      {/* Summary cards */}
-      <div className="rounded-xl border border-[#1f2937] bg-[#0d1220] p-4"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><Database size={17} className="text-cyan-400"/>Состояние платформы</h2><span className={`rounded-full px-2 py-1 text-xs ${health?.status==='ok'?'bg-emerald-950 text-emerald-400':health?.status==='degraded'?'bg-amber-950 text-amber-400':'bg-red-950 text-red-400'}`}>{health?.status||'проверка'}</span></div><div className="grid gap-2 md:grid-cols-3 lg:grid-cols-6">{Object.entries(health?.checks||{}).map(([name,value]:any)=><div key={name} className="rounded-lg border border-slate-800 p-3"><div className="flex items-center gap-1 text-xs text-slate-500"><HardDrive size={12}/>{name}</div><b className={`mt-1 block text-sm ${value.status==='ok'?'text-emerald-400':value.status==='disabled'?'text-slate-500':'text-amber-400'}`}>{value.status}</b>{value.age_hours!=null&&<span className="text-[10px] text-slate-500">{value.age_hours} ч назад</span>}</div>)}</div></div>
-      <div className="grid grid-cols-4 gap-3">
-        <div className="rounded-xl border border-[#1f2937] bg-[#0d1220] p-4">
-          <div className="flex items-center gap-2 text-[11px] text-[#6b7280] uppercase tracking-wider">
-            <Server size={14} className="text-blue-400" /> Устройства
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-100">{assets.length}</div>
-          <div className="text-[11px] text-slate-500">в БД</div>
-        </div>
-        <div className="rounded-xl border border-[#1f2937] bg-[#0d1220] p-4">
-          <div className="flex items-center gap-2 text-[11px] text-[#6b7280] uppercase tracking-wider">
-            <Radar size={14} className="text-blue-400" /> Сканы идут
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-100">{runningScans}</div>
-          <div className="text-[11px] text-slate-500">сейчас</div>
-        </div>
-        <div className="rounded-xl border border-[#1f2937] bg-[#0d1220] p-4">
-          <div className="flex items-center gap-2 text-[11px] text-[#6b7280] uppercase tracking-wider">
-            <ShieldAlert size={14} className="text-orange-400" /> Критичных
-          </div>
-          <div className="mt-2 text-2xl font-bold text-red-400">{criticalFindings}</div>
-          <div className="text-[11px] text-slate-500">находок</div>
-        </div>
-        <div className="rounded-xl border border-[#1f2937] bg-[#0d1220] p-4">
-          <div className="flex items-center gap-2 text-[11px] text-[#6b7280] uppercase tracking-wider">
-            <Radio size={14} className="text-green-400" /> Подсеть
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-100">/24</div>
-          <div className="text-[11px] text-slate-500">192.168.3.0</div>
-        </div>
-      </div>
-
-      {/* Event timeline */}
-      <div className="bg-[#0f172a] border border-[#1f2937] rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#1f2937]">
-          <h2 className="font-semibold">Лента событий</h2>
-        </div>
-        {events.length === 0 ? (
-          <div className="p-8 text-center text-slate-500 text-sm">
-            Событий пока нет — запустите скан, чтобы мониторинг начал собирать данные
-          </div>
-        ) : (
-          <div className="divide-y divide-[#1f2937]">
-            {events.map(ev => (
-              <div key={ev.id} className="px-6 py-3 flex items-center gap-3 hover:bg-[#111827] transition-colors">
-                <div className="w-8 h-8 rounded-lg bg-[#0b1322] border border-[#1e293b] flex items-center justify-center shrink-0">
-                  {typeIcon(ev.type)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm text-slate-200 truncate">{ev.title}</div>
-                  <div className="text-xs text-slate-500 truncate">{ev.detail}</div>
-                </div>
-                <div className="text-xs text-slate-500 font-mono shrink-0">
-                  {new Date(ev.time).toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  <section className="grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
+   <div className="panel overflow-hidden"><div className="panel-title"><div><b className="text-[13px]">Последние сканирования</b><span>Исполнение политик и обнаружение рисков</span></div><Link href="/scans" className="icon-button h-7 w-7"><ArrowUpRight size={13}/></Link></div><div className="overflow-x-auto"><table><thead><tr><th>Цель</th><th>Профиль</th><th>Статус</th><th>Находки</th><th>Запуск</th></tr></thead><tbody>{(s?.recent_scans||[]).map((x:any)=><tr key={x.id}><td><Link href={`/scans/${x.id}`} className="font-mono text-sky-400 hover:text-sky-300">{x.target}</Link></td><td className="text-slate-500">{x.scan_type}</td><td><span className={`status ${x.status==='completed'?'ok':x.status==='failed'?'warn':''}`}>{stateLabel(x.status)}</span></td><td className="font-mono">{x.findings_count}</td><td className="text-slate-600">{age(x.created_at)}</td></tr>)}</tbody></table></div></div>
+   <div className="panel overflow-hidden"><div className="panel-title"><div><b className="text-[13px]">Наиболее уязвимые активы</b><span>Приоритет по числу находок и среднему риску</span></div><Network size={15} className="text-slate-600"/></div><div className="divide-y divide-white/[.055]">{vulnerableRows.slice(0,6).map((x:any,i:number)=><Link href={`/assets?q=${encodeURIComponent(x.ip_address)}`} key={x.id} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[.02]"><span className="w-5 font-mono text-[10px] text-slate-700">{String(i+1).padStart(2,'0')}</span><div className="min-w-0 flex-1"><div className="truncate text-[12px] text-slate-300">{x.hostname||x.ip_address}</div><div className="font-mono text-[10px] text-slate-600">{x.ip_address}</div></div><div className="text-right"><b className="font-mono text-[12px] text-slate-300">{x.finding_count}</b><div className="text-[9px] text-slate-600">риск {x.avg_risk}</div></div></Link>)}</div></div>
+  </section>
+ </div>
 }
+
+function Metric({icon,label,value,note,tone='normal',href}:{icon:React.ReactNode;label:string;value:string|number;note:string;tone?:string;href?:string}){const inner=<><div className={`mb-5 flex h-8 w-8 items-center justify-center rounded-md border ${tone==='danger'?'border-rose-500/20 bg-rose-500/[.06] text-rose-400':tone==='accent'?'border-sky-500/20 bg-sky-500/[.06] text-sky-400':'border-white/[.08] bg-white/[.025] text-slate-500'}`}>{icon}</div><div className="text-[10px] font-semibold uppercase tracking-[.14em] text-slate-600">{label}</div><div className={`mt-1 font-mono text-[25px] font-semibold tracking-tight ${tone==='danger'?'text-rose-400':'text-slate-100'}`}>{value}</div><div className="mt-1 text-[10px] text-slate-650">{note}</div></>;return href?<Link href={href} className="metric-card group transition hover:border-sky-500/20">{inner}</Link>:<div className="metric-card">{inner}</div>}
+function statusDetail(name:string,v:any){if(name==='redis')return `${v.queue_depth||0} задач в очереди`;if(name==='scan_pipeline')return `${v.pending||0} ожидают · ${v.orphaned_pending||0} потеряно`;if(name==='artifact_storage')return `${v.free_percent||0}% свободно`;if(name==='backup')return v.age_hours==null?'нет данных':`${v.age_hours} ч с последней копии`;return 'Компонент доступен'}

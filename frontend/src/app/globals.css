@@ -2,68 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --sidebar-width: 16rem;
-  color-scheme: dark;
+:root{color-scheme:dark;--sidebar:248px;--bg:#080b11;--surface:#0d1119;--surface-2:#111722;--line:rgba(148,163,184,.12);--line-strong:rgba(148,163,184,.2);--text:#e5eaf2;--muted:#7d899d;--accent:#38a9e8;--accent-soft:rgba(56,169,232,.1)}
+*{box-sizing:border-box}
+html,body{min-height:100%;background:var(--bg)}
+body{margin:0;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"cv02","cv03","cv04","cv11";background-image:radial-gradient(circle at 70% -20%,rgba(27,78,117,.14),transparent 34%)}
+button,a,input,select,textarea{font:inherit}
+button,a{outline:none}
+::selection{background:rgba(56,169,232,.25);color:white}
+
+@layer base{
+ main h1{@apply mt-1 text-[22px] font-semibold tracking-[-.02em] text-slate-100}
+ main header>div>p,main header>p{@apply mt-1.5 text-[13px] leading-5 text-slate-500}
+ table{@apply w-full border-collapse}
+ th{@apply whitespace-nowrap border-b border-white/[.07] bg-white/[.018] px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-[.12em] text-slate-500}
+ td{@apply border-b border-white/[.055] px-4 py-3 text-[13px] text-slate-300}
+ tbody tr{@apply transition-colors hover:bg-sky-400/[.025]}
 }
 
-body {
-  background-color: #020617;
+@layer components{
+ .app-sidebar{@apply fixed inset-y-0 left-0 z-40 flex w-[248px] shrink-0 flex-col border-r border-white/[.07] bg-[#0a0e15] shadow-2xl transition-transform duration-200 lg:static lg:z-auto lg:shadow-none}
+ .app-topbar{@apply flex h-16 shrink-0 items-center gap-3 border-b border-white/[.07] bg-[#0a0e15]/95 px-3 backdrop-blur-xl sm:px-5}
+ .brand-mark{@apply grid h-9 w-9 place-items-center rounded-md border border-sky-400/25 bg-sky-400/[.08] text-sky-400 shadow-[inset_0_0_18px_rgba(56,189,248,.06)]}
+ .nav-item{@apply flex h-8 items-center gap-2.5 rounded-[5px] border border-transparent px-2.5 text-[12px] font-medium text-slate-500 transition-all hover:bg-white/[.035] hover:text-slate-200}
+ .nav-item svg{@apply text-slate-600 transition-colors}
+ .nav-item.active{@apply border-sky-400/10 bg-sky-400/[.08] text-sky-300 shadow-[inset_2px_0_0_#38bdf8]}
+ .nav-item.active svg{@apply text-sky-400}
+ .command-search{@apply h-9 w-full rounded-md border border-white/[.09] bg-black/20 pl-9 pr-16 text-[12px] text-slate-200 outline-none transition placeholder:text-slate-700 hover:border-white/[.14] focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/10}
+ .icon-button{@apply grid h-9 w-9 shrink-0 place-items-center rounded-md border border-white/[.08] bg-white/[.025] text-slate-500 transition hover:border-white/[.14] hover:bg-white/[.05] hover:text-slate-200}
+ .health-pill{@apply flex h-8 items-center gap-2 rounded-md border px-2.5 text-[10px] font-medium}
+ .health-pill.ok{@apply border-emerald-500/15 bg-emerald-500/[.05] text-emerald-400}
+ .health-pill.degraded,.health-pill.checking{@apply border-amber-500/15 bg-amber-500/[.05] text-amber-400}
+ .health-pill.error{@apply border-red-500/15 bg-red-500/[.05] text-red-400}
+ .status-dot{@apply relative h-1.5 w-1.5 rounded-full bg-slate-500}
+ .status-dot-ok{@apply bg-emerald-400 shadow-[0_0_7px_rgba(52,211,153,.65)]}
+ .status-dot-warn{@apply bg-amber-400 shadow-[0_0_7px_rgba(251,191,36,.55)]}
+ .status-dot-error{@apply bg-red-400 shadow-[0_0_7px_rgba(248,113,113,.55)]}
+ .user-avatar{@apply grid h-8 w-8 place-items-center rounded-md border border-white/[.1] bg-slate-800 text-[10px] font-bold text-slate-300}
+ .eyebrow{@apply text-[9px] font-semibold uppercase tracking-[.2em] text-sky-500}
+ .panel{@apply rounded-lg border border-white/[.09] bg-[#0d121b] shadow-[0_12px_35px_rgba(0,0,0,.13)]}
+ .panel-title{@apply flex min-h-14 items-center justify-between border-b border-white/[.07] px-4 py-3}
+ .panel-title span{@apply mt-0.5 block text-[11px] font-normal text-slate-600}
+ .input{@apply min-h-9 rounded-md border border-white/[.1] bg-[#080c13] px-3 py-2 text-[12px] text-slate-200 outline-none transition placeholder:text-slate-700 hover:border-white/[.16] focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/10}
+ select.input{@apply cursor-pointer pr-8} textarea.input{@apply resize-y}
+ .btn-primary{@apply min-h-9 cursor-pointer rounded-md border border-sky-400/30 bg-sky-500 px-3.5 py-2 text-[12px] font-semibold text-slate-950 shadow-[0_5px_16px_rgba(14,165,233,.12)] transition hover:bg-sky-400 active:translate-y-px disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none}
+ .btn-secondary{@apply min-h-9 rounded-md border border-white/[.1] bg-white/[.025] px-3.5 py-2 text-[12px] font-medium text-slate-400 transition hover:border-white/[.18] hover:bg-white/[.05] hover:text-slate-100}
+ .table-row{@apply border-b border-white/[.06] px-4 py-3 last:border-b-0}
+ .status{@apply inline-flex w-fit items-center gap-1.5 rounded border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[.1em]}
+ .status.ok{@apply border-emerald-500/20 bg-emerald-500/[.07] text-emerald-400}
+ .status.warn{@apply border-amber-500/20 bg-amber-500/[.07] text-amber-400}
+ .metric-card{@apply rounded-lg border border-white/[.08] bg-gradient-to-b from-white/[.025] to-transparent p-4}
+ .empty-state{@apply rounded-lg border border-dashed border-white/[.1] bg-white/[.012] px-6 py-12 text-center text-[12px] text-slate-600}
 }
 
-@layer base {
-  * { box-sizing: border-box; }
-  main h1 { @apply mt-1 text-2xl font-semibold tracking-tight text-slate-100; }
-  main header > div > p, main header > p { @apply mt-2 text-sm leading-6 text-slate-400; }
-  input, select, textarea, button { font: inherit; }
-}
-
-@layer components {
-  .eyebrow {
-    @apply text-[10px] font-semibold uppercase tracking-[0.22em] text-cyan-400;
-  }
-  .panel {
-    @apply rounded-xl border border-slate-800 bg-slate-900/80 shadow-[0_18px_50px_rgba(0,0,0,0.16)];
-  }
-  .panel-title {
-    @apply flex min-h-16 items-center justify-between border-b border-slate-800 px-5 py-4;
-  }
-  .panel-title span {
-    @apply mt-1 block text-xs font-normal text-slate-500;
-  }
-  .input {
-    @apply min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 shadow-inner outline-none transition placeholder:text-slate-600 hover:border-slate-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/15;
-  }
-  select.input {
-    @apply cursor-pointer appearance-auto pr-8;
-  }
-  textarea.input { @apply resize-y; }
-  .btn-primary {
-    @apply min-h-11 cursor-pointer rounded-lg border border-cyan-400/30 bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_8px_24px_rgba(6,182,212,0.18)] transition hover:bg-cyan-400 active:translate-y-px disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none;
-  }
-  .table-row {
-    @apply border-b border-slate-800 px-5 py-4 last:border-b-0;
-  }
-  .status {
-    @apply inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider;
-  }
-  .status.ok { @apply border-emerald-500/25 bg-emerald-500/10 text-emerald-400; }
-  .status.warn { @apply border-amber-500/25 bg-amber-500/10 text-amber-400; }
-}
-
-input[type="checkbox"] {
-  width: 1rem;
-  height: 1rem;
-  accent-color: #06b6d4;
-}
-
-::-webkit-scrollbar {
-  width: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #0f172a;
-}
-::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 3px;
-}
+input[type=checkbox]{width:.9rem;height:.9rem;accent-color:#38a9e8}
+::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-track{background:#080b11}::-webkit-scrollbar-thumb{border-radius:8px;background:#252d3a}::-webkit-scrollbar-thumb:hover{background:#354154}
+@media(max-width:700px){main table{min-width:720px}.panel{overflow-x:auto}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
