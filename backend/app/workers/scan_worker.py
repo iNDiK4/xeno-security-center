@@ -33,6 +33,9 @@ from dramatiq.brokers.redis import RedisBroker
 redis_broker = RedisBroker(url=os.getenv("WORKER_REDIS_URL", "redis://127.0.0.1:6379/0"))
 dramatiq.set_broker(redis_broker)
 
+def missing_open_services(existing_keys:set[tuple[str,int]],observed_keys:set[tuple[str,int]],inventory_complete:bool):
+    return existing_keys-observed_keys if inventory_complete else set()
+
 
 def _run_sync(coro):
     loop = asyncio.new_event_loop()
@@ -75,9 +78,12 @@ async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", ma
     asset.os_guess = os_guess or asset.os_guess
     asset.os_cpe = os_cpe or asset.os_cpe
     asset.tags = {**(asset.tags or {}), **(tags or {})}
+    observed_services=set()
     for svc in (tags or {}).get("services", []):
+        observed_key=(svc.get("protocol", "tcp"),svc.get("port"));observed_services.add(observed_key)
         qsvc = select(NetworkService).where(NetworkService.asset_id == asset.id, NetworkService.protocol == svc.get("protocol", "tcp"), NetworkService.port == svc.get("port"))
         row = (await db.execute(qsvc)).scalar_one_or_none()
+        service_is_new=row is None
         if not row:
             row = NetworkService(asset_id=asset.id, protocol=svc.get("protocol", "tcp"), port=svc.get("port"), service=svc.get("service", "unknown"))
             db.add(row)
@@ -86,7 +92,13 @@ async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", ma
                 field="network_service", new_value=f'{svc.get("port")}/{svc.get("protocol", "tcp")}',
                 source=(tags or {}).get("source", "nmap"), scan_id=scan_id,
                 details={"service":svc.get("service"),"product":svc.get("product"),"version":svc.get("version")}))
-        row.service = svc.get("service", "unknown"); row.product = svc.get("product"); row.version = svc.get("version"); row.cpe = svc.get("cpe"); row.last_seen = datetime.utcnow()
+        elif row.state!="open":
+            db.add(ExposureChange(asset_id=asset.id,change_type="service_opened",severity="medium",field="network_service",old_value="closed",new_value=f'{row.port}/{row.protocol}',source=(tags or {}).get("source","nmap"),scan_id=scan_id,details={"reopened":True}))
+        old_version=f"{row.product or row.service} {row.version or ''}".strip()
+        new_version=f"{svc.get('product') or svc.get('service','unknown')} {svc.get('version') or ''}".strip()
+        if not service_is_new and row.state=="open" and old_version!=new_version:
+            db.add(ExposureChange(asset_id=asset.id,change_type="service_version_changed",severity="medium",field="service_version",old_value=old_version,new_value=new_version,source=(tags or {}).get("source","nmap"),scan_id=scan_id))
+        row.state="open";row.service = svc.get("service", "unknown"); row.product = svc.get("product"); row.version = svc.get("version"); row.cpe = svc.get("cpe"); row.last_seen = datetime.utcnow()
         if svc.get("product"):
             software = (await db.execute(select(AssetSoftware).where(AssetSoftware.asset_id==asset.id,
                 AssetSoftware.name==svc.get("product"), AssetSoftware.version==(svc.get("version") or "")))).scalar_one_or_none()
@@ -98,6 +110,13 @@ async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", ma
             asset.credential_status = "requested"
         if svc.get("port") in (22, 80, 443, 445, 3389, 5985, 5986):
             asset.device_type = "server" if (os_guess or "").lower().find("linux") >= 0 else "managed_host"
+    if (tags or {}).get("service_inventory_complete"):
+        open_rows=(await db.execute(select(NetworkService).where(NetworkService.asset_id==asset.id,NetworkService.state=="open"))).scalars().all()
+        missing=missing_open_services({(x.protocol,x.port) for x in open_rows},observed_services,True)
+        for row in open_rows:
+            if (row.protocol,row.port) in missing:
+                row.state="closed";row.last_seen=datetime.utcnow()
+                db.add(ExposureChange(asset_id=asset.id,change_type="service_closed",severity="info",field="network_service",old_value=f"{row.port}/{row.protocol}",new_value="closed",source=(tags or {}).get("source","nmap"),scan_id=scan_id,details={"last_product":row.product,"last_version":row.version}))
     await db.commit()
     return asset
 

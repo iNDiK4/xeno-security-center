@@ -155,7 +155,7 @@ class NmapScanner(BaseScanner):
                     mac_address=mac or None,
                     os_guess=os_guess,
                     os_cpe=os_cpe,
-                    tags={"source": "nmap-fingerprint", "services": discovered_services},
+                    tags={"source": "nmap-fingerprint", "services": discovered_services, "service_inventory_complete": True},
                 ))
         except Exception as e:
             logger.error(f"Nmap fingerprint parse error: {e}")
