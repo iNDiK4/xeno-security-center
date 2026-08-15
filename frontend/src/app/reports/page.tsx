@@ -96,13 +96,13 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">Отчёты</h1>
+    <div className="mx-auto max-w-[1680px] space-y-5">
+      <header><div className="eyebrow">Evidence & reporting</div><h1>Отчёты</h1><p>Выгрузки для руководства, технических специалистов и контроля соответствия.</p></header>
 
       {/* Report types */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 md:grid-cols-2">
         {REPORT_TYPES.map(type => (
-          <div key={type.id} className="bg-[#0f172a] border border-[#1f2937] rounded-xl p-5 flex flex-col">
+          <div key={type.id} className="panel flex flex-col p-5">
             <div className="flex items-center gap-2 mb-2">
               <FileText size={16} className="text-blue-400" />
               <h3 className="font-semibold">{type.label}</h3>
@@ -111,7 +111,7 @@ export default function ReportsPage() {
             <button
               onClick={() => generateReport(type.id)}
               disabled={generating !== null}
-              className="mt-4 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition-colors"
+              className="btn-primary mt-4 flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {generating === type.id ? <><Loader size={14} className="animate-spin" /> Формирование...</> : 'Сформировать'}
             </button>
@@ -121,10 +121,10 @@ export default function ReportsPage() {
 
       {/* Generated report */}
       {reportContent && (
-        <div className="bg-[#0f172a] border border-[#1f2937] rounded-xl overflow-hidden">
+        <div className="panel overflow-hidden">
           <div className="px-6 py-4 border-b border-[#1f2937] flex items-center justify-between">
             <h2 className="font-semibold">Сформированный отчёт</h2>
-            <button onClick={download} className="flex items-center gap-2 bg-[#0b1322] border border-[#1e293b] hover:border-slate-600 text-slate-300 px-4 py-2 rounded-lg text-sm transition-colors">
+            <button onClick={download} className="btn-secondary flex items-center gap-2">
               <Download size={14} /> Скачать .txt
             </button>
           </div>
@@ -136,7 +136,7 @@ export default function ReportsPage() {
 
       {/* History */}
       {generated.length > 0 && (
-        <div className="bg-[#0f172a] border border-[#1f2937] rounded-xl overflow-hidden">
+        <div className="panel overflow-hidden">
           <div className="px-6 py-4 border-b border-[#1f2937]">
             <h2 className="font-semibold">История отчётов</h2>
           </div>

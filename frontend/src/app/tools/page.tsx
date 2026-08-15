@@ -73,7 +73,7 @@ function CVEResult({ data }: { data: any }) {
   );
   const sevColor = cvssColor(data.cvss_score);
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-[1680px] space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="font-mono text-lg font-bold text-yellow-400">{data.cve_id}</div>
@@ -288,12 +288,12 @@ export default function ToolsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Инструменты безопасности</h1>
+        <div><div className="eyebrow">Operator toolbox</div><h1>Инструменты безопасности</h1></div>
         <span className="text-xs text-slate-500">Реальные проверки через backend: Nmap, NVD API, TLS, DNS, crt.sh</span>
       </div>
 
       {/* Tool Tabs */}
-      <div className="grid grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         {tabs.map(tab => (
           <button
             key={tab.id}
@@ -311,7 +311,7 @@ export default function ToolsPage() {
       </div>
 
       {/* Active Tool */}
-      <div className="bg-[#0f172a] border border-[#1f2937] rounded-xl p-5">
+      <div className="panel p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="font-semibold">{active.label}</h2>
