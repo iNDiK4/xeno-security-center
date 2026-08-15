@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   Activity, BellRing, BookOpenCheck, CalendarClock, ClipboardCheck, FileText,
   Globe2, History, KeyRound, LayoutDashboard, Network, Radar, RadioTower,
-  Server, Settings, ShieldAlert, ShieldCheck, Tags, Wrench, X,
+  Server, Settings, ShieldAlert, ShieldCheck, SquareTerminal, Tags, Wrench, X,
 } from 'lucide-react';
 
 const GROUPS = [
@@ -27,6 +27,7 @@ const GROUPS = [
   ]},
   { label: 'Операции', items: [
     { href: '/scans', label: 'Сканирования', icon: Radar },
+    { href: '/tools', label: 'Инструменты', icon: SquareTerminal },
     { href: '/schedules', label: 'Расписания', icon: CalendarClock },
     { href: '/collectors', label: 'Коллекторы', icon: RadioTower },
     { href: '/notifications', label: 'Уведомления', icon: BellRing },

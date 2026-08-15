@@ -104,14 +104,11 @@ export default function FindingsPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Уязвимости</h1>
-        <span className="text-xs text-slate-500">Всего в БД: {data?.total ?? 0}</span>
-      </div>
+    <div className="mx-auto max-w-[1680px] space-y-5">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><div className="eyebrow">Vulnerability management</div><h1>Уязвимости</h1><p>Нормализованные находки, эксплуатационная вероятность и приоритет устранения.</p></div><div className="text-right"><div className="font-mono text-2xl font-semibold">{data?.total ?? 0}</div><div className="text-[10px] uppercase tracking-wider text-slate-600">находок</div></div></header>
 
       {/* Severity filter pills */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-1.5 border-y border-white/[.06] py-3">
         {[
           { value: '', label: 'Все' },
           { value: 'critical', label: 'Критичные' },
@@ -122,10 +119,10 @@ export default function FindingsPage() {
           <button
             key={f.value}
             onClick={() => setSeverityFilter(f.value)}
-            className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${
+            className={`min-h-8 rounded-md border px-3 py-1.5 text-[11px] font-medium transition-colors ${
               severityFilter === f.value
-                ? 'bg-blue-600 text-white'
-                : 'bg-[#0f172a] border border-[#1f2937] text-slate-400 hover:text-slate-200'
+                ? 'border-sky-500/30 bg-sky-500/10 text-sky-400'
+                : 'border-white/[.08] bg-white/[.02] text-slate-500 hover:border-white/[.15] hover:text-slate-200'
             }`}
           >
             {f.label}
@@ -133,7 +130,7 @@ export default function FindingsPage() {
         ))}
         <button
           onClick={() => refetch()}
-          className="ml-auto px-3 py-1.5 rounded-lg text-sm bg-[#0f172a] border border-[#1f2937] text-slate-400 hover:text-slate-200 transition-colors"
+          className="btn-secondary ml-auto"
         >
           ⟳ Обновить
         </button>
@@ -173,7 +170,7 @@ export default function FindingsPage() {
 
       {/* Table */}
       {!isLoading && !isError && findings.length > 0 && (
-        <div className="bg-[#0f172a] border border-[#1f2937] rounded-xl overflow-hidden">
+        <div className="panel overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[#1f2937]">
@@ -196,10 +193,10 @@ export default function FindingsPage() {
                   <tr
                     key={f.id}
                     onClick={() => { setSelected(f); setShowAI(false); setExplanation(f.ai_explanation); }}
-                    className="border-b border-[#1f2937] hover:bg-slate-900/60 cursor-pointer transition-colors"
+                    className="cursor-pointer"
                   >
                     <td className="px-4 py-3">
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium" style={{ background: sev.bg, color: sev.text }}>
+                      <span className="status" style={{ background: sev.bg, color: sev.text, borderColor: `${sev.text}33` }}>
                         {sev.label}
                       </span>
                     </td>
@@ -251,7 +248,7 @@ export default function FindingsPage() {
       {/* Detail Overlay */}
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-6" onClick={() => setSelected(null)}>
-          <div className="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
+          <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-lg border border-white/[.12] bg-[#0a0e15] shadow-2xl" onClick={e => e.stopPropagation()}>
             {/* Header */}
             <div className="p-6 border-b border-slate-800">
               <div className="flex items-start justify-between gap-4">

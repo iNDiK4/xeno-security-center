@@ -121,7 +121,7 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -129,12 +129,12 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
     >
       <div
         ref={modalRef}
-        className="bg-[#111c2e] border border-[#1f2937] rounded-2xl p-6 w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-white/[.12] bg-[#0a0e15] p-5 shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-1">
-          <h2 className="text-xl font-bold text-white">Новый скан</h2>
+          <div><div className="eyebrow">Scan operations</div><h2 className="mt-1 text-lg font-semibold text-white">Новое сканирование</h2></div>
           <button onClick={onClose} aria-label="Закрыть" className="text-slate-500 hover:text-slate-200 transition-colors">
             <X size={18} />
           </button>
@@ -154,7 +154,7 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
                 onFocus={() => setShowRecent(true)}
                 onBlur={() => setTimeout(() => setShowRecent(false), 200)}
                 placeholder="IP, CIDR или домен (напр. 192.168.1.0/24)"
-                className={`w-full bg-[#0b1322] border rounded-lg px-4 py-2.5 text-white placeholder-slate-600 focus:outline-none transition-colors ${
+                className={`input w-full pr-10 ${
                   fieldError
                     ? 'border-red-500 focus:border-red-400'
                     : target.trim() && validation.valid
@@ -195,7 +195,7 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
           {/* Scan type — select with descriptions */}
           <div>
             <label htmlFor="scan-policy" className="block text-sm text-slate-400 mb-1.5">Политика</label>
-            <select id="scan-policy" value={policyId} onChange={e=>{const id=e.target.value;setPolicyId(id);const p=policies.find(x=>x.id===id);if(p)setScanType(p.scan_type)}} className="w-full bg-[#0b1322] border border-[#1e293b] rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-cyan-500">
+            <select id="scan-policy" value={policyId} onChange={e=>{const id=e.target.value;setPolicyId(id);const p=policies.find(x=>x.id===id);if(p)setScanType(p.scan_type)}} className="input w-full">
               <option value="">Автоматическая по типу задачи</option>{policies.map(p=><option key={p.id} value={p.id}>{p.name} · {p.engines.join(' → ')}</option>)}
             </select>
             {policyId&&<p className="mt-1.5 text-xs text-slate-500">{policies.find(x=>x.id===policyId)?.description}</p>}
@@ -207,7 +207,7 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
               id="scan-type"
               value={scanType}
               onChange={e => setScanType(e.target.value)}
-              className="w-full bg-[#0b1322] border border-[#1e293b] rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-blue-500 transition-colors"
+              className="input w-full"
             >
               {SCAN_TYPES.map(t => (
                 <option key={t.value} value={t.value}>{t.label} — {t.desc}</option>
@@ -240,13 +240,13 @@ export default function ScanModal({ onClose, initialTarget = '' }: ScanModalProp
 
           {/* Actions */}
           <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-[#1e293b] text-slate-300 hover:bg-[#1e293b] transition-colors">
+            <button type="button" onClick={onClose} className="btn-secondary">
               Отмена
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium disabled:opacity-50 disabled:cursor-wait transition-colors flex items-center gap-2"
+              className="btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait"
             >
               {submitting ? <><Loader size={14} className="animate-spin" /> Запуск...</> : <><Rocket size={14} /> Запустить скан</>}
             </button>

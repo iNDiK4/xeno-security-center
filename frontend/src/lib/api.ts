@@ -74,8 +74,13 @@ export const dashboard = {
 
 // ── Scans ──
 export const scans = {
-  list: (params?: { page?: number; limit?: number }) =>
-    fetchApi<any>('/scans' + (params ? `?page=${params.page}&page_size=${params.limit}` : '')),
+  list: (params?: { page?: number; limit?: number; status?: string }) => {
+    const qs=new URLSearchParams();
+    if(params?.page)qs.set('page',String(params.page));
+    if(params?.limit)qs.set('page_size',String(params.limit));
+    if(params?.status)qs.set('status',params.status);
+    return fetchApi<any>(`/scans${qs.toString()?`?${qs}`:''}`);
+  },
   get: (id: string) => fetchApi<any>(`/scans/${id}`),
   execution: (id:string) => fetchApi<any>(`/scans/${id}/execution`),
   policies: () => fetchApi<any[]>('/scans/policies/catalog'),

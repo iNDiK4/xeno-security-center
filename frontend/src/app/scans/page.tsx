@@ -15,11 +15,11 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  pending: 'bg-slate-500',
-  running: 'bg-blue-500 animate-pulse',
-  completed: 'bg-green-500',
-  failed: 'bg-red-500',
-  cancelled: 'bg-slate-600',
+  pending: 'border-slate-500/20 bg-slate-500/10 text-slate-400',
+  running: 'border-sky-500/20 bg-sky-500/10 text-sky-400',
+  completed: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400',
+  failed: 'border-rose-500/20 bg-rose-500/10 text-rose-400',
+  cancelled: 'border-slate-500/20 bg-slate-500/10 text-slate-500',
 };
 
 const SCAN_TYPE_LABELS: Record<string, string> = {
@@ -38,37 +38,34 @@ export default function ScansPage() {
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['scans', page, statusFilter],
-    queryFn: () => api.scans.list({ page, limit: 20 }),
+    queryFn: () => api.scans.list({ page, limit: 20, status: statusFilter || undefined }),
     refetchInterval: 10000,
   });
 
-  const filtered = statusFilter
-    ? (data?.items || []).filter((s: any) => s.status === statusFilter)
-    : (data?.items || []);
+  const filtered = data?.items || [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Сканирование</h1>
+    <div className="mx-auto max-w-[1680px] space-y-5">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><div className="eyebrow">Scan operations</div>
+        <h1>Сканирования</h1><p>Очередь заданий, состояние движков и результаты проверок.</p></div>
         <div className="flex items-center gap-3">
-          <button onClick={() => refetch()} className="bg-[#0d1220] border border-[#1f2937] hover:border-slate-600 text-slate-300 px-4 py-2 rounded-lg transition-colors text-sm">
+          <button onClick={() => refetch()} className="btn-secondary">
             ⟳ Обновить
           </button>
           <button
             onClick={() => setShowScanModal(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
+            className="btn-primary"
           >
             + Новый скан
           </button>
-        </div>
-      </div>
+        </div></header>
 
       {/* Filters */}
-      <div className="flex gap-3">
+      <div className="flex items-center gap-3 border-y border-white/[.06] py-3">
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="bg-[#0d1220] border border-[#1f2937] rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+          className="input min-w-48"
         >
           <option value="">Все статусы</option>
           <option value="pending">Ожидает</option>
@@ -80,15 +77,11 @@ export default function ScansPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-[#0d1220] border border-[#1f2937] rounded-xl overflow-hidden">
+      <div className="panel overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr className="border-b border-[#1f2937]">
-              <th className="text-left px-6 py-3 text-sm font-medium text-slate-400">Цель</th>
-              <th className="text-left px-6 py-3 text-sm font-medium text-slate-400">Тип</th>
-              <th className="text-left px-6 py-3 text-sm font-medium text-slate-400">Статус</th>
-              <th className="text-left px-6 py-3 text-sm font-medium text-slate-400">Находок</th>
-              <th className="text-left px-6 py-3 text-sm font-medium text-slate-400">Дата</th>
+              <th>Цель</th><th>Тип</th><th>Статус</th><th>Находок</th><th>Дата</th>
             </tr>
           </thead>
           <tbody>
@@ -99,19 +92,19 @@ export default function ScansPage() {
             ) : (
               filtered.map((scan: any) => (
                 <tr key={scan.id} className="border-b border-[#1f2937] hover:bg-[#111827] transition-colors">
-                  <td className="px-6 py-4">
+                  <td>
                     <Link href={`/scans/${scan.id}`} className="font-medium hover:text-blue-400 transition-colors font-mono">
                       {scan.target}
                     </Link>
                   </td>
-                  <td className="px-6 py-4 text-sm text-slate-300">{SCAN_TYPE_LABELS[scan.scan_type] || scan.scan_type}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-medium text-white ${STATUS_COLORS[scan.status] || ''}`}>
+                  <td>{SCAN_TYPE_LABELS[scan.scan_type] || scan.scan_type}</td>
+                  <td>
+                    <span className={`status ${STATUS_COLORS[scan.status] || ''}`}>
                       {STATUS_LABELS[scan.status] || scan.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 font-mono text-sm">{scan.findings_count}</td>
-                  <td className="px-6 py-4 text-sm text-slate-400">
+                  <td className="font-mono">{scan.findings_count}</td>
+                  <td className="text-slate-500">
                     {new Date(scan.created_at).toLocaleString('ru-RU')}
                   </td>
                 </tr>
@@ -129,7 +122,7 @@ export default function ScansPage() {
             <button
               disabled={page <= 1}
               onClick={() => setPage(p => p - 1)}
-              className="px-3 py-1 bg-[#0d1220] border border-[#1f2937] rounded text-sm disabled:opacity-40"
+              className="btn-secondary disabled:opacity-40"
             >
               ← Назад
             </button>
@@ -137,7 +130,7 @@ export default function ScansPage() {
             <button
               disabled={page * data.page_size >= data.total}
               onClick={() => setPage(p => p + 1)}
-              className="px-3 py-1 bg-[#0d1220] border border-[#1f2937] rounded text-sm disabled:opacity-40"
+              className="btn-secondary disabled:opacity-40"
             >
               Вперёд →
             </button>
