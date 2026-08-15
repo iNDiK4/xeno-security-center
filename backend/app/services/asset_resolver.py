@@ -4,7 +4,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.asset import (Asset, AssetIdentity, AssetObservation, AssetInterface,
-                              AssetAddress, ExposureChange)
+                              AssetAddress, ExposureChange, AssetMergeSuggestion)
 from app.services.notifications import enqueue_event
 
 
@@ -69,6 +69,22 @@ async def resolve_asset(db: AsyncSession, *, ip: str | None, hostname: str = "",
                                   source=source, scan_id=scan_id))
             asset.mac_address = mac
         asset.last_seen = datetime.utcnow()
+    asset.last_observation_at = datetime.utcnow()
+
+    # Ambiguous multi-asset signals are never auto-merged. Preserve them as an
+    # operator-reviewable suggestion instead of silently collapsing inventory.
+    for candidate_id, score in matches.items():
+        if candidate_id == asset.id:
+            continue
+        source_id, target_id = sorted((asset.id, candidate_id), key=str)
+        existing = await db.scalar(select(AssetMergeSuggestion.id).where(
+            AssetMergeSuggestion.source_asset_id == source_id,
+            AssetMergeSuggestion.target_asset_id == target_id,
+            AssetMergeSuggestion.status == "pending",
+        ))
+        if not existing:
+            db.add(AssetMergeSuggestion(source_asset_id=source_id, target_asset_id=target_id,
+                confidence=min(score / 1.25, .97), reasons=[f"{kind}:{value}" for kind,value,_ in signals]))
 
     interface = (await db.execute(select(AssetInterface).where(
         AssetInterface.asset_id == asset.id, AssetInterface.name == "primary"))).scalar_one_or_none()

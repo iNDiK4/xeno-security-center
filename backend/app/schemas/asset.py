@@ -38,6 +38,14 @@ class AssetResponse(BaseModel):
     site_id: Optional[uuid.UUID] = None
     zone_id: Optional[uuid.UUID] = None
     lifecycle_status: str = "active"
+    department: Optional[str] = None
+    location: Optional[str] = None
+    managed: Optional[bool] = None
+    notes: Optional[str] = None
+    last_successful_scan: Optional[datetime] = None
+    last_observation_at: Optional[datetime] = None
+    merged_into_id: Optional[uuid.UUID] = None
+    archived_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 

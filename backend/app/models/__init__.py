@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from app.models.asset import (Asset, AssetIdentity, AssetObservation, Site, Zone,
-    AssetInterface, AssetAddress, AssetSoftware, AssetRelationship, ExposureChange)
+    AssetInterface, AssetAddress, AssetSoftware, AssetRelationship, ExposureChange,
+    AssetTag, AssetTagAssignment, AssetGroup, AssetGroupMembership, SavedAssetQuery,
+    AssetMergeSuggestion)
 from app.models.scan import ScanJob, ScanEngineRun, ScanPolicy, ScanArtifact, ScanCoverage
 from app.models.finding import Finding, FindingSource, FindingHistory, FindingComment
 from app.models.cve_cache import CVEDetail
