@@ -7,7 +7,7 @@ import ipaddress
 from datetime import datetime
 
 import dramatiq
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import AsyncSessionLocal, engine
@@ -136,17 +136,19 @@ def run_scan_task(scan_id_str: str):
 async def _run_scan(scan_id_str: str):
     scan_id = uuid.UUID(scan_id_str)
     async with AsyncSessionLocal() as db:
-        # 1. Load scan job
+        # Atomically claim the pending row. Duplicate broker deliveries become no-ops.
+        claimed=(await db.execute(update(ScanJob).where(
+            ScanJob.id==scan_id,ScanJob.status==ScanStatusEnum.pending
+        ).values(status=ScanStatusEnum.running,started_at=datetime.utcnow(),progress=1,
+                 phase="initializing",dispatch_error=None).returning(ScanJob.id))).scalar_one_or_none()
+        await db.commit()
+        if not claimed:
+            logger.info("Scan %s was already claimed or is no longer pending",scan_id)
+            return
         job = (await db.execute(select(ScanJob).where(ScanJob.id == scan_id))).scalar_one_or_none()
         if not job:
             logger.error(f"Scan {scan_id} not found")
             return
-
-        job.status = ScanStatusEnum.running
-        job.started_at = datetime.utcnow()
-        job.progress = 1
-        job.phase = "initializing"
-        await db.commit()
 
         try:
             # 2. Get scanners for this scan type

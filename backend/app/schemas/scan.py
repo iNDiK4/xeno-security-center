@@ -46,6 +46,9 @@ class ScanResponse(BaseModel):
     degraded: bool = False
     policy_id: Optional[uuid.UUID] = None
     coverage_json: Optional[dict] = None
+    dispatched_at: Optional[datetime] = None
+    dispatch_attempts: int = 0
+    dispatch_error: Optional[str] = None
 
     model_config = {"from_attributes": True}
 

@@ -139,8 +139,8 @@ async def revalidate_finding(finding_id:uuid.UUID,request:Request,db:AsyncSessio
         config={"revalidation_finding_id":str(finding.id),"baseline_occurrence_count":finding.occurrence_count,
                 "requested_by":request.state.user.username,"purpose":"finding_revalidation"})
     db.add(job);await db.flush();db.add(FindingHistory(finding_id=finding.id,event="revalidation_started",actor=request.state.user.username,details={"scan_id":str(job.id),"target":asset.ip_address}));await db.commit()
-    from app.workers.scan_worker import run_scan_task
-    run_scan_task.send(str(job.id))
+    from app.services.scan_dispatch import dispatch_scan_job
+    await dispatch_scan_job(db,job)
     return {"scan_id":str(job.id),"finding_id":str(finding.id),"status":"pending","target":asset.ip_address}
 
 

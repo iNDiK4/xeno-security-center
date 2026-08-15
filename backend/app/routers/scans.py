@@ -14,6 +14,7 @@ from app.schemas.scan import ScanCreate, ScanResponse, ScanListResponse
 from app.config import settings
 from app.models.external_scope import ExternalScope
 from app.services.scan_artifacts import verified_artifact_path, remove_artifact_files
+from app.services.scan_dispatch import dispatch_scan_job
 
 router = APIRouter(prefix="/api/scans", tags=["Сканирование"])
 
@@ -55,9 +56,7 @@ async def create_scan(body: ScanCreate, db: AsyncSession = Depends(get_db)):
     await db.commit()
     await db.refresh(job)
 
-    # Enqueue scan worker
-    from app.workers.scan_worker import run_scan_task
-    run_scan_task.send(str(job.id))
+    await dispatch_scan_job(db, job)
 
     return job
 

@@ -25,7 +25,8 @@ async def detailed_health(db:AsyncSession=Depends(get_db)):
     except Exception as exc:checks["redis"]={"status":"error","detail":str(exc)[:160]}
     stale=await db.scalar(select(func.count(ScanJob.id)).where(ScanJob.status==ScanStatusEnum.running,ScanJob.started_at<now-timedelta(hours=2))) or 0
     pending=await db.scalar(select(func.count(ScanJob.id)).where(ScanJob.status==ScanStatusEnum.pending)) or 0
-    checks["scan_pipeline"]={"status":"degraded" if stale else "ok","pending":pending,"stale_running":stale}
+    orphaned=await db.scalar(select(func.count(ScanJob.id)).where(ScanJob.status==ScanStatusEnum.pending,ScanJob.dispatched_at<now-timedelta(minutes=2))) or 0
+    checks["scan_pipeline"]={"status":"degraded" if stale or orphaned else "ok","pending":pending,"orphaned_pending":orphaned,"stale_running":stale}
     checks["greenbone"]={"status":"ok" if settings.GREENBONE_ENABLED and Path(settings.GREENBONE_SOCKET).exists() else "disabled" if not settings.GREENBONE_ENABLED else "error","socket":settings.GREENBONE_SOCKET}
     try:
         usage=shutil.disk_usage(settings.SCAN_ARTIFACT_DIR);free_percent=round(usage.free/usage.total*100,1);checks["artifact_storage"]={"status":"ok" if free_percent>=15 else "degraded","free_bytes":usage.free,"total_bytes":usage.total,"free_percent":free_percent}

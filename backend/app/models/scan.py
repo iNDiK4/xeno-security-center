@@ -46,6 +46,9 @@ class ScanJob(Base):
     degraded: Mapped[bool] = mapped_column(default=False)
     policy_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("scan_policies.id", ondelete="SET NULL"), nullable=True, index=True)
     coverage_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    dispatched_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    dispatch_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    dispatch_error: Mapped[str | None] = mapped_column(String(1000), nullable=True)
 
 
 class ScanEngineRun(Base):
