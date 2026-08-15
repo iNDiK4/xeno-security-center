@@ -15,6 +15,11 @@ def _signals(ip: str | None, hostname: str | None, mac: str | None):
     if ip: values.append(("ip", ip, 0.60))
     return values
 
+def confident_match(matches: dict, signal_count: int):
+    if not matches:return None
+    best_id,score=max(matches.items(),key=lambda item:item[1])
+    return best_id if score>=0.98 or signal_count>1 and score>=1.25 else None
+
 
 async def resolve_asset(db: AsyncSession, *, ip: str | None, hostname: str = "", mac: str | None = None,
                         source: str = "unknown", scan_id=None, payload: dict | None = None) -> tuple[Asset, bool]:
@@ -29,10 +34,9 @@ async def resolve_asset(db: AsyncSession, *, ip: str | None, hostname: str = "",
     # MAC is decisive. Without MAC require two weaker agreeing signals; otherwise
     # fall back to the legacy IP match without merging two existing assets.
     asset = None
-    if matches:
-        best_id, score = max(matches.items(), key=lambda item: item[1])
-        if score >= 0.98 or len(signals) > 1 and score >= 1.25:
-            asset = (await db.execute(select(Asset).where(Asset.id == best_id))).scalar_one_or_none()
+    best_id=confident_match(matches,len(signals))
+    if best_id is not None:
+        asset = (await db.execute(select(Asset).where(Asset.id == best_id))).scalar_one_or_none()
     if asset is None and ip:
         asset = (await db.execute(select(Asset).where(Asset.ip_address == ip))).scalar_one_or_none()
 

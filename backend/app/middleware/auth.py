@@ -15,6 +15,13 @@ UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 ADMIN_PREFIXES = ("/api/users", "/api/credentials", "/api/external-scopes", "/api/ai/configure", "/api/intelligence/bdu", "/api/notifications", "/api/collectors")
 SELF_SERVICE_PREFIXES = ("/api/auth/logout", "/api/users/me/mfa/", "/api/tokens")
 
+def session_permission_error(role: str, method: str, path: str):
+    if method not in UNSAFE:return None
+    self_service=path.startswith(SELF_SERVICE_PREFIXES)
+    if role=="viewer" and not self_service:return 403,"Недостаточно прав: требуется оператор"
+    if role!="admin" and path.startswith(ADMIN_PREFIXES) and not self_service:return 403,"Недостаточно прав: требуется администратор"
+    return None
+
 
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
@@ -60,9 +67,6 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 csrf = request.headers.get("x-csrf-token", "")
                 if not csrf or not hmac.compare_digest(digest(csrf), session.csrf_hash):
                     return JSONResponse({"detail": "CSRF-проверка не пройдена"}, status_code=403)
-                self_service = path.startswith(SELF_SERVICE_PREFIXES)
-                if user.role == "viewer" and not self_service:
-                    return JSONResponse({"detail": "Недостаточно прав: требуется оператор"}, status_code=403)
-                if user.role != "admin" and path.startswith(ADMIN_PREFIXES) and not self_service:
-                    return JSONResponse({"detail": "Недостаточно прав: требуется администратор"}, status_code=403)
+                denied=session_permission_error(user.role,request.method,path)
+                if denied:return JSONResponse({"detail":denied[1]},status_code=denied[0])
         return await call_next(request)

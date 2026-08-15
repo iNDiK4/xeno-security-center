@@ -28,6 +28,11 @@ def priority_for(finding: Finding) -> str:
     if risk >= 4: return "P3"
     return "P4"
 
+def observation_outcome(status: FindingStatusEnum):
+    if status in (FindingStatusEnum.fixed,FindingStatusEnum.resolved,FindingStatusEnum.verified):
+        return FindingStatusEnum.resurfaced,"resurfaced"
+    return status,"observed"
+
 
 async def link_vulnerability_definitions(db: AsyncSession, canonical: Finding, observed: Finding) -> None:
     """Link a canonical finding to reusable CVE or scanner definitions."""
@@ -65,9 +70,7 @@ async def ingest_finding(db: AsyncSession, finding: Finding, *, scan_id, target:
         .order_by(Finding.last_seen.desc()))).scalars().first()
     event = "created"
     if existing:
-        event = "observed"
-        if existing.status in (FindingStatusEnum.fixed, FindingStatusEnum.resolved, FindingStatusEnum.verified):
-            existing.status = FindingStatusEnum.resurfaced; event = "resurfaced"
+        existing.status,event=observation_outcome(existing.status)
         existing.last_seen = now
         existing.occurrence_count += 1
         existing.scan_id = scan_id
