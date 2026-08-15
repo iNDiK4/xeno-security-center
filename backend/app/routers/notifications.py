@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.notification import NotificationChannel, NotificationDelivery, NotificationRule
-from app.services.notifications import deliver_one, enqueue_event, validate_webhook_url
+from app.services.notifications import deliver_one, enqueue_event, validate_telegram_channel, validate_webhook_url
 from app.services.secret_store import encrypt_secret
 
 router = APIRouter(prefix="/api/notifications", tags=["Уведомления"])
@@ -17,15 +17,19 @@ router = APIRouter(prefix="/api/notifications", tags=["Уведомления"])
 
 class ChannelCreate(BaseModel):
     name: str = Field(min_length=2, max_length=150)
-    channel_type: Literal["webhook", "email"]
+    channel_type: Literal["webhook", "email", "telegram"]
     enabled: bool = True
     config: dict
     secret: str | None = Field(default=None, max_length=20000)
 
     @model_validator(mode="after")
     def validate_config(self):
-        required = {"url"} if self.channel_type == "webhook" else {"host", "from_address", "to_address"}
+        required = ({"url"} if self.channel_type == "webhook" else
+                    {"chat_id"} if self.channel_type == "telegram" else
+                    {"host", "from_address", "to_address"})
         if not required.issubset(self.config): raise ValueError(f"Missing config fields: {', '.join(sorted(required - self.config.keys()))}")
+        if self.channel_type == "telegram":
+            validate_telegram_channel(self.config, self.secret)
         return self
 
 

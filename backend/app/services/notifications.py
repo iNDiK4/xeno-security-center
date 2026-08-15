@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import re
 import smtplib
 import socket
 import ssl
@@ -19,6 +20,8 @@ from app.models.notification import NotificationChannel, NotificationDelivery, N
 from app.services.secret_store import decrypt_secret
 
 SEVERITY = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+TELEGRAM_TOKEN_RE = re.compile(r"^\d{5,20}:[A-Za-z0-9_-]{20,}$")
+TELEGRAM_CHAT_RE = re.compile(r"^(?:-?\d+|@[A-Za-z][A-Za-z0-9_]{4,})$")
 
 
 def rule_matches(rule: NotificationRule, event_type: str, severity: str, payload: dict) -> bool:
@@ -68,6 +71,54 @@ def webhook_signature(secret: str, body: bytes) -> str:
     return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 
+def validate_telegram_channel(config: dict, token: str | None) -> None:
+    chat_id = str(config.get("chat_id", "")).strip()
+    if not TELEGRAM_CHAT_RE.fullmatch(chat_id):
+        raise ValueError("Telegram Chat ID must be a numeric ID or an @channel username")
+    if not token or not TELEGRAM_TOKEN_RE.fullmatch(token.strip()):
+        raise ValueError("A valid Telegram Bot Token is required")
+
+
+def telegram_message(payload: dict) -> str:
+    severity = str(payload.get("severity", "info")).upper()
+    event_type = str(payload.get("event_type", "security.event"))
+    title = str(payload.get("title") or "Событие безопасности")
+    lines = ["🚨 XENO Security Center", f"{severity} · {event_type}", title]
+    labels = (("asset", "Актив"), ("asset_name", "Актив"), ("ip", "IP"),
+              ("cve", "CVE"), ("scan_id", "Сканирование"), ("message", "Описание"))
+    seen = set()
+    for key, label in labels:
+        value = payload.get(key)
+        if value not in (None, "") and (label, str(value)) not in seen:
+            lines.append(f"{label}: {value}")
+            seen.add((label, str(value)))
+    created_at = payload.get("created_at")
+    if created_at:
+        lines.append(f"Время: {created_at}")
+    text = "\n".join(lines)
+    return text[:4000] + ("…" if len(text) > 4000 else "")
+
+
+async def _send_telegram(channel: NotificationChannel, payload: dict) -> int:
+    token = decrypt_secret(channel.secret_ciphertext or "").strip()
+    validate_telegram_channel(channel.config_json, token)
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    request = {
+        "chat_id": str(channel.config_json["chat_id"]).strip(),
+        "text": telegram_message(payload),
+        "disable_web_page_preview": True,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
+            response = await client.post(url, json=request)
+            data = response.json()
+            if response.status_code >= 400 or not data.get("ok"):
+                raise RuntimeError(f"Telegram API rejected the message: {data.get('description', 'request failed')}")
+            return response.status_code
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"Telegram API is unavailable: {type(exc).__name__}") from exc
+
+
 async def _send_webhook(channel: NotificationChannel, payload: dict) -> int:
     url = channel.config_json.get("url", "")
     await validate_webhook_url(url)
@@ -108,6 +159,7 @@ async def deliver_one(db: AsyncSession, delivery: NotificationDelivery, channel:
     try:
         if channel.channel_type == "webhook": delivery.response_status = await _send_webhook(channel, payload)
         elif channel.channel_type == "email": delivery.response_status = await asyncio.to_thread(_smtp_send, channel.config_json, decrypt_secret(channel.secret_ciphertext or ""), payload)
+        elif channel.channel_type == "telegram": delivery.response_status = await _send_telegram(channel, payload)
         else: raise ValueError("Unsupported notification channel")
         delivery.status = "sent"; delivery.sent_at = datetime.utcnow(); delivery.error = None
     except Exception as exc:
