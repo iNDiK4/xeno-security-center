@@ -109,7 +109,7 @@ async def _send_telegram(channel: NotificationChannel, payload: dict) -> int:
         "disable_web_page_preview": True,
     }
     try:
-        async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False, proxy=settings.TELEGRAM_PROXY_URL or None) as client:
             response = await client.post(url, json=request)
             data = response.json()
             if response.status_code >= 400 or not data.get("ok"):

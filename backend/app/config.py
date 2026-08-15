@@ -32,5 +32,6 @@ class Settings(BaseSettings):
     ZAP_API_KEY: str = ""
     NOTIFICATION_ALLOW_PRIVATE_WEBHOOKS: bool = False
     NOTIFICATION_MAX_ATTEMPTS: int = 5
+    TELEGRAM_PROXY_URL: str = ""
 
 settings = Settings()
