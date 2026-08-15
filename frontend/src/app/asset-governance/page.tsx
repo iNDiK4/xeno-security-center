@@ -4,8 +4,8 @@ import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {Check,GitMerge,Layers3,Plus,Save,Trash2,X} from 'lucide-react';
 import {assets,AssetRules} from '@/lib/api';
 
-const panel='rounded-xl border border-slate-800 bg-[#0d1422]';
-const field='rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-cyan-500';
+const panel='panel';
+const field='input';
 const labels:Record<string,string>={os_guess:'Операционная система',criticality:'Критичность',environment:'Среда',managed:'Управляемый актив',internet_exposed:'Доступен из Интернета','finding.severity':'Серьёзность находки'};
 
 export default function AssetGovernancePage(){

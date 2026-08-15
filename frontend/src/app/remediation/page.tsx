@@ -4,7 +4,7 @@ import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import Link from 'next/link';
 import {AlertTriangle,BriefcaseBusiness,Clock3,Plus,UserRoundX,Wrench} from 'lucide-react';
 import {api} from '@/lib/api';
-const field='rounded-lg border border-slate-700 bg-[#080d17] px-3 py-2 text-sm outline-none focus:border-cyan-500';
+const field='input';
 const terminal=['accepted','resolved','verified','fixed'];
 export default function Remediation(){
  const qc=useQueryClient(),[show,setShow]=useState(false),[message,setMessage]=useState('');

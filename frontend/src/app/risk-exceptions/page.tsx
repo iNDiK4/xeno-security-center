@@ -5,7 +5,7 @@ import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {riskExceptions} from '@/lib/api';
 import {ClipboardCheck,CheckCircle2,XCircle} from 'lucide-react';
 
-const badge:Record<string,string>={pending:'bg-amber-950 text-amber-300',approved:'bg-emerald-950 text-emerald-300',rejected:'bg-red-950 text-red-300',expired:'bg-slate-800 text-slate-400',cancelled:'bg-slate-800 text-slate-400'};
+const badge:Record<string,string>={pending:'border border-amber-500/20 bg-amber-500/[.07] text-amber-300',approved:'border border-emerald-500/20 bg-emerald-500/[.07] text-emerald-300',rejected:'border border-red-500/20 bg-red-500/[.07] text-red-300',expired:'border border-slate-500/20 bg-slate-500/[.07] text-slate-400',cancelled:'border border-slate-500/20 bg-slate-500/[.07] text-slate-400'};
 export default function RiskExceptionsPage(){
  const qc=useQueryClient();const [status,setStatus]=useState('');const [note,setNote]=useState<Record<string,string>>({});const [error,setError]=useState('');
  const {data=[],isLoading}=useQuery({queryKey:['risk-exceptions',status],queryFn:()=>riskExceptions.list(status)});
