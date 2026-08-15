@@ -11,6 +11,11 @@ export interface RemediationProject { id: string; name: string; description?: st
 export interface RiskExceptionRecord { id: string; finding_id: string; finding_title?: string; reason: string; status: string; requester: string; reviewer?: string; review_note?: string; expires_at: string; requested_at: string; }
 export interface CollectorRecord { id: string; name: string; version: string; capabilities: string[]; last_seen_at?: string; active: boolean; }
 export interface CollectorEnrollmentResponse { enrollment_token: string; expires_at: string; }
+export interface AssetRule { field: string; op: string; value: string|number|boolean|string[]; }
+export interface AssetRules { all: AssetRule[]; }
+export interface AssetGroupRecord { id: string; name: string; description?: string; group_type: 'static'|'dynamic'; rules?: AssetRules; asset_count: number; }
+export interface SavedAssetQueryRecord { id: string; name: string; owner: string; filters: AssetRules; shared: boolean; }
+export interface MergeSuggestionRecord { id: string; source_asset_id: string; target_asset_id: string; confidence: number; reasons: string[]; status: string; created_at: string; }
 
 async function fetchApi<T>(path: string, options?: FetchOptions): Promise<T> {
   const csrf = typeof document === 'undefined' ? '' : document.cookie.split('; ').find(v => v.startsWith('xeno_csrf='))?.split('=')[1] || '';
@@ -116,6 +121,18 @@ export const assets = {
   inventory: (id: string) => fetchApi<any>(`/assets/${id}/inventory`),
   sites: () => fetchApi<any[]>('/assets/taxonomy/sites'),
   zones: () => fetchApi<any[]>('/assets/taxonomy/zones'),
+  tags: () => fetchApi<any[]>('/assets/taxonomy/tags'),
+  groups: () => fetchApi<AssetGroupRecord[]>('/assets/groups'),
+  createGroup: (data:{name:string;description?:string;group_type:'static'|'dynamic';rules?:AssetRules}) => fetchApi<{id:string}>('/assets/groups',{method:'POST',body:data}),
+  deleteGroup: (id:string) => fetchApi<void>(`/assets/groups/${id}`,{method:'DELETE'}),
+  groupAssets: (id:string) => fetchApi<any[]>(`/assets/groups/${id}/assets`),
+  savedQueries: () => fetchApi<SavedAssetQueryRecord[]>('/assets/saved-queries'),
+  createSavedQuery: (data:{name:string;filters:AssetRules;shared:boolean}) => fetchApi<{id:string}>('/assets/saved-queries',{method:'POST',body:data}),
+  deleteSavedQuery: (id:string) => fetchApi<void>(`/assets/saved-queries/${id}`,{method:'DELETE'}),
+  mergeSuggestions: () => fetchApi<MergeSuggestionRecord[]>('/assets/merge-suggestions'),
+  merge: (source_asset_id:string,target_asset_id:string) => fetchApi<{merged:boolean;canonical_asset_id:string;historical_asset_id:string}>('/assets/merge',{method:'POST',body:{source_asset_id,target_asset_id}}),
+  dismissMerge: (id:string) => fetchApi<{dismissed:boolean}>(`/assets/merge-suggestions/${id}/dismiss`,{method:'POST'}),
+  restore: (id:string) => fetchApi<{restored:boolean}>(`/assets/${id}/restore`,{method:'POST'}),
   updateContext: (id:string,data:any) => fetchApi<any>(`/assets/${id}/context`,{method:'PATCH',body:data}),
   delete: (id: string) => fetchApi(`/assets/${id}`, { method: 'DELETE' }),
 };
