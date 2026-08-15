@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.asset import (Asset, Site, Zone, AssetIdentity, AssetObservation, AssetInterface,
     AssetAddress, AssetSoftware, AssetRelationship, ExposureChange, AssetTag,
-    AssetTagAssignment, AssetGroup, AssetGroupMembership, SavedAssetQuery, AssetMergeSuggestion)
+    AssetTagAssignment, AssetGroup, AssetGroupMembership, SavedAssetQuery, AssetMergeSuggestion, AssetCertificate)
 from app.models.service import NetworkService
 from app.schemas.asset import AssetResponse, AssetListResponse
 from app.services.asset_governance import group_assets, group_expression, merge_assets
@@ -193,6 +193,7 @@ async def get_asset_inventory(asset_id:uuid.UUID,db:AsyncSession=Depends(get_db)
     software=await owned(AssetSoftware,AssetSoftware.name); services=await owned(NetworkService,NetworkService.port); identities=await owned(AssetIdentity,AssetIdentity.kind)
     observations=(await db.execute(select(AssetObservation).where(AssetObservation.asset_id==asset_id).order_by(AssetObservation.observed_at.desc()).limit(50))).scalars().all()
     tags=(await db.execute(select(AssetTag).join(AssetTagAssignment,AssetTagAssignment.tag_id==AssetTag.id).where(AssetTagAssignment.asset_id==asset_id).order_by(AssetTag.name))).scalars().all()
+    certificates=(await db.execute(select(AssetCertificate).where(AssetCertificate.asset_id==asset_id).order_by(AssetCertificate.is_current.desc(),AssetCertificate.last_seen.desc()))).scalars().all()
     outgoing=(await db.execute(select(AssetRelationship).where(AssetRelationship.source_asset_id==asset_id))).scalars().all(); incoming=(await db.execute(select(AssetRelationship).where(AssetRelationship.target_asset_id==asset_id))).scalars().all()
     site=(await db.execute(select(Site).where(Site.id==asset.site_id))).scalar_one_or_none() if asset.site_id else None; zone=(await db.execute(select(Zone).where(Zone.id==asset.zone_id))).scalar_one_or_none() if asset.zone_id else None
     return {"asset":AssetResponse.model_validate(asset).model_dump(mode="json"),"context":{"site":{"id":str(site.id),"name":site.name} if site else None,"zone":{"id":str(zone.id),"name":zone.name,"trust_level":zone.trust_level} if zone else None,"lifecycle_status":asset.lifecycle_status},
@@ -202,6 +203,7 @@ async def get_asset_inventory(asset_id:uuid.UUID,db:AsyncSession=Depends(get_db)
       "services":[{"id":str(x.id),"protocol":x.protocol,"port":x.port,"state":x.state,"service":x.service,"product":x.product,"version":x.version,"cpe":x.cpe,"exposed":x.exposed} for x in services],
       "identities":[{"id":str(x.id),"kind":x.kind,"value":x.value,"source":x.source,"confidence":x.confidence,"last_seen":x.last_seen} for x in identities],
       "tags":[{"id":str(x.id),"name":x.name,"color":x.color} for x in tags],
+      "certificates":[{"id":str(x.id),"port":x.port,"fingerprint":x.fingerprint,"subject":x.subject,"issuer":x.issuer,"serial":x.serial,"not_before":x.not_before,"not_after":x.not_after,"current":x.is_current,"source":x.source,"first_seen":x.first_seen,"last_seen":x.last_seen} for x in certificates],
       "observations":[{"source":x.source,"observed_at":x.observed_at,"scan_id":str(x.scan_id) if x.scan_id else None} for x in observations],
       "relationships":[{"id":str(x.id),"direction":"outgoing","asset_id":str(x.target_asset_id),"type":x.relationship_type,"confidence":x.confidence} for x in outgoing]+[{"id":str(x.id),"direction":"incoming","asset_id":str(x.source_asset_id),"type":x.relationship_type,"confidence":x.confidence} for x in incoming]}
 

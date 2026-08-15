@@ -230,3 +230,21 @@ class AssetMergeSuggestion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     resolved_by: Mapped[str | None] = mapped_column(String(150), nullable=True)
+
+
+class AssetCertificate(Base):
+    __tablename__ = "asset_certificates"
+    __table_args__ = (UniqueConstraint("asset_id", "port", "fingerprint", name="uq_asset_certificate_fingerprint"),)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    asset_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("assets.id", ondelete="CASCADE"), index=True)
+    port: Mapped[int] = mapped_column(Integer, default=443)
+    fingerprint: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str | None] = mapped_column(Text, nullable=True)
+    issuer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    serial: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    not_before: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    not_after: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True)
+    source: Mapped[str] = mapped_column(String(50), default="httpx")
+    first_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

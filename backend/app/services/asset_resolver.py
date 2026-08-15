@@ -53,6 +53,9 @@ async def resolve_asset(db: AsyncSession, *, ip: str | None, hostname: str = "",
             "title": f"Обнаружен новый актив: {hostname or ip or 'unknown'}", "ip": ip, "hostname": hostname,
         })
     else:
+        if asset.lifecycle_status=="missing":
+            asset.lifecycle_status="active"
+            db.add(ExposureChange(asset_id=asset.id,change_type="asset_reappeared",severity="medium",field="lifecycle_status",old_value="missing",new_value="active",source=source,scan_id=scan_id))
         if ip and asset.ip_address != ip:
             db.add(ExposureChange(asset_id=asset.id, change_type="address_changed", severity="medium",
                                   field="ip_address", old_value=asset.ip_address, new_value=ip,

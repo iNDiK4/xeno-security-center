@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.finding import Finding, FindingSource, FindingHistory, FindingStatusEnum
 from app.models.vulnerability_definition import VulnerabilityDefinition, FindingVulnerabilityDefinition
+from app.models.asset import ExposureChange
 from app.services.remediation import default_due_at
 from app.services.notifications import enqueue_event
 
@@ -104,6 +105,8 @@ async def ingest_finding(db: AsyncSession, finding: Finding, *, scan_id, target:
     db.add(FindingHistory(finding_id=canonical.id, event=event,
         details={"scan_id": str(scan_id), "engine": finding.scanner_engine}))
     if event in ("created", "resurfaced"):
+        if canonical.asset_id:
+            db.add(ExposureChange(asset_id=canonical.asset_id,change_type="vulnerability_resurfaced" if event=="resurfaced" else "vulnerability_discovered",severity=canonical.severity.value,field="finding",new_value=canonical.title,source=canonical.scanner_engine or "scanner",scan_id=scan_id,details={"finding_id":str(canonical.id),"priority":canonical.priority,"risk_score":canonical.risk_score}))
         await enqueue_event(db, f"finding.{event}", canonical.severity.value, {
             "finding_id": str(canonical.id), "asset_id": str(canonical.asset_id) if canonical.asset_id else None,
             "scan_id": str(scan_id), "title": canonical.title, "risk_score": canonical.risk_score,

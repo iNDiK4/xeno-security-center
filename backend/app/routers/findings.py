@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.finding import Finding, SeverityEnum, FindingStatusEnum, FindingHistory, FindingComment
-from app.models.asset import Asset
+from app.models.asset import Asset, ExposureChange
 from app.models.scan import ScanJob, ScanPolicy, ScanTypeEnum
 from app.services.remediation import can_transition, TERMINAL
 from pydantic import BaseModel
@@ -95,6 +95,8 @@ async def update_finding(finding_id: uuid.UUID, body: FindingUpdate, request: Re
         setattr(finding, field, value)
     if body.status in {FindingStatusEnum.resolved, FindingStatusEnum.fixed} and not body.resolution_note:
         raise HTTPException(status_code=422, detail="Для устранения требуется комментарий о выполненных работах")
+    if body.status in {FindingStatusEnum.resolved,FindingStatusEnum.fixed} and finding.asset_id:
+        db.add(ExposureChange(asset_id=finding.asset_id,change_type="vulnerability_fixed",severity="info",field="finding",old_value=finding.title,new_value=body.status.value,source="operator",details={"finding_id":str(finding.id),"actor":actor}))
     finding.updated_at = datetime.utcnow()
     db.add(FindingHistory(finding_id=finding.id, event="updated", actor=actor,
         details=body.model_dump(mode="json", exclude_unset=True)))

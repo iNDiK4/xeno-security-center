@@ -7,7 +7,7 @@ from app.routers.scans import _is_private_target_allowed
 from app.security import digest, passwords
 from app.services.asset_resolver import confident_match
 from app.services.finding_ingestion import observation_outcome
-from app.workers.scan_worker import missing_open_services
+from app.workers.scan_worker import missing_open_services,missing_assets
 
 
 class SecurityWorkflowTests(unittest.TestCase):
@@ -15,6 +15,12 @@ class SecurityWorkflowTests(unittest.TestCase):
         existing={("tcp",22),("tcp",443)};observed={("tcp",22)}
         self.assertEqual(missing_open_services(existing,observed,False),set())
         self.assertEqual(missing_open_services(existing,observed,True),{("tcp",443)})
+
+    def test_empty_or_incomplete_discovery_never_marks_assets_missing(self):
+        candidates={"a","b"}
+        self.assertEqual(missing_assets(candidates,set(),True),set())
+        self.assertEqual(missing_assets(candidates,{"a"},False),set())
+        self.assertEqual(missing_assets(candidates,{"a"},True),{"b"})
     def test_password_hash_and_digest_auth_primitives(self):
         hashed=passwords.hash("Correct-Horse-9!Battery")
         self.assertTrue(passwords.verify("Correct-Horse-9!Battery",hashed))

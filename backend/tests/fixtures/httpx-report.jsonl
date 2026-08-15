@@ -1,1 +1,1 @@
-{"url":"https://192.0.2.10","status_code":200,"title":"Example","tech":["nginx","OpenSSL"]}
+{"url":"https://192.0.2.10","status_code":200,"title":"Example","tech":["nginx","OpenSSL"],"tls":{"subject_dn":"CN=example.test","issuer_dn":"CN=Test CA","serial":"01","not_before":"2026-01-01T00:00:00Z","not_after":"2026-09-01T00:00:00Z","fingerprint_hash":{"sha256":"abc123"}}}

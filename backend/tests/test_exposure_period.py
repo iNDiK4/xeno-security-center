@@ -11,6 +11,6 @@ def test_custom_period_normalizes_timezone_for_legacy_utc_columns():
 
 
 def test_custom_period_rejects_reverse_and_excessive_windows():
-    now=datetime.utcnow()
+    now=datetime.now(timezone.utc).replace(tzinfo=None)
     with pytest.raises(HTTPException):period(30,now,now)
     with pytest.raises(HTTPException):period(30,now-timedelta(days=367),now)

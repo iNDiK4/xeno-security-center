@@ -25,6 +25,7 @@ from app.services.scan_artifacts import persist_artifact
 from app.scanners.base import ScannerSkipped, ScannerCancelled
 from app.services.notifications import enqueue_event
 from app.services.revalidation import evaluate_revalidation
+from app.services.certificate_inventory import ingest_httpx_certificate,parse_httpx_certificate
 
 logger = logging.getLogger("scan_worker")
 
@@ -35,6 +36,9 @@ dramatiq.set_broker(redis_broker)
 
 def missing_open_services(existing_keys:set[tuple[str,int]],observed_keys:set[tuple[str,int]],inventory_complete:bool):
     return existing_keys-observed_keys if inventory_complete else set()
+
+def missing_assets(candidate_ids:set,observed_ids:set,discovery_complete:bool):
+    return candidate_ids-observed_ids if discovery_complete and observed_ids else set()
 
 
 def _run_sync(coro):
@@ -103,8 +107,10 @@ async def _get_or_create_asset(db: AsyncSession, ip: str, hostname: str = "", ma
             software = (await db.execute(select(AssetSoftware).where(AssetSoftware.asset_id==asset.id,
                 AssetSoftware.name==svc.get("product"), AssetSoftware.version==(svc.get("version") or "")))).scalar_one_or_none()
             if software is None:
+                previous=(await db.execute(select(AssetSoftware).where(AssetSoftware.asset_id==asset.id,AssetSoftware.name==svc.get("product")).order_by(AssetSoftware.last_seen.desc()))).scalars().first()
                 db.add(AssetSoftware(asset_id=asset.id,name=svc.get("product"),version=svc.get("version") or "",
                     cpe=svc.get("cpe"),source=(tags or {}).get("source","nmap")))
+                db.add(ExposureChange(asset_id=asset.id,change_type="software_version_changed" if previous else "software_added",severity="medium" if previous else "info",field="software",old_value=f"{previous.name} {previous.version}" if previous else None,new_value=f"{svc.get('product')} {svc.get('version') or ''}".strip(),source=(tags or {}).get("source","nmap"),scan_id=scan_id,details={"cpe":svc.get("cpe")}))
             else: software.last_seen=datetime.utcnow()
         if svc.get("port") in (22, 5985, 5986, 161):
             asset.credential_status = "requested"
@@ -159,11 +165,22 @@ async def _run_scan(scan_id_str: str):
                                  ScanTypeEnum.network_scan, ScanTypeEnum.host_scan):
                 for scanner in scanners:
                     if scanner.name == "nmap":
+                        candidates=set()
+                        try:
+                            network=ipaddress.ip_network(job.target,strict=False)
+                            known=(await db.execute(select(Asset).where(Asset.archived_at.is_(None),Asset.lifecycle_status=="active"))).scalars().all()
+                            candidates={row.id for row in known if ipaddress.ip_address(row.ip_address) in network}
+                        except ValueError:pass
                         assets = await scanner.discover(job.target)
                         discovered_count=len(assets)
+                        observed=set()
                         for asset in assets:
-                            await _get_or_create_asset(db, asset.ip_address, asset.hostname,
-                                                       asset.mac_address, tags=asset.tags, scan_id=scan_id)
+                            resolved=await _get_or_create_asset(db, asset.ip_address, asset.hostname,
+                                                       asset.mac_address, tags=asset.tags, scan_id=scan_id);observed.add(resolved.id)
+                        missing=missing_assets(candidates,observed,True)
+                        for missing_id in missing:
+                            row=await db.get(Asset,missing_id);row.lifecycle_status="missing"
+                            db.add(ExposureChange(asset_id=row.id,change_type="asset_disappeared",severity="medium",field="lifecycle_status",old_value="active",new_value="missing",source="nmap-discovery",scan_id=scan_id))
                         await db.commit()
                         break
 
@@ -237,6 +254,13 @@ async def _run_scan(scan_id_str: str):
             for finding in all_findings:
                 finding.scan_id = scan_id
 
+                if finding.scanner_engine=="httpx" and finding.evidence:
+                    cert_observation=parse_httpx_certificate(finding.evidence)
+                    if cert_observation and cert_observation.get("host"):
+                        host=cert_observation["host"]
+                        web_asset=await db.scalar(select(Asset).where((Asset.ip_address==host)|(Asset.hostname==host)))
+                        if web_asset:finding.asset_id=web_asset.id
+
                 # Try to match asset
                 if job.scan_type != ScanTypeEnum.web_scan:
                     q = select(Asset).where(Asset.ip_address == job.target)
@@ -257,6 +281,8 @@ async def _run_scan(scan_id_str: str):
                     asset_for_risk = (await db.execute(
                         select(Asset).where(Asset.id == finding.asset_id)
                     )).scalar_one_or_none()
+                if finding.asset_id and finding.scanner_engine=="httpx" and finding.evidence:
+                    await ingest_httpx_certificate(db,asset_id=finding.asset_id,evidence=finding.evidence,scan_id=scan_id)
                 finding.risk_score = calculate_risk(finding, asset_for_risk)
 
                 await ingest_finding(db, finding, scan_id=scan_id, target=job.target)
