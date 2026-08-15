@@ -2,7 +2,7 @@
 import csv
 import io
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from openpyxl import load_workbook
 
 ALIASES = {
@@ -39,5 +39,6 @@ def parse_bdu_export(data: bytes, filename: str) -> list[dict]:
         bdu = next(iter(re.findall(r"BDU[:\-]\d{4}[-:]\d+", bdu_raw, re.I)), "").upper().replace("BDU-", "BDU:")
         cves = sorted(set(re.findall(r"CVE-\d{4}-\d{4,}", cve_raw, re.I)))
         if bdu and cves:
-            for cve in cves: result.append({"bdu_id": bdu, "cve_id": cve.upper(), "description": pick("description"), "remediation": pick("remediation"), "fetched_at": datetime.utcnow()})
+            fetched_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            for cve in cves: result.append({"bdu_id": bdu, "cve_id": cve.upper(), "description": pick("description"), "remediation": pick("remediation"), "fetched_at": fetched_at})
     return result
