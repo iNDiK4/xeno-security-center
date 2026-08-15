@@ -138,8 +138,8 @@ export const assets = {
 };
 
 export const exposureChanges = {
-  list: (days=30,severity='') => fetchApi<any>(`/exposure-changes?days=${days}${severity?`&severity=${severity}`:''}&page_size=200`),
-  summary: (days=30) => fetchApi<any>(`/exposure-changes/summary?days=${days}`),
+  list: (days=30,severity='',since='',until='') => fetchApi<any>(`/exposure-changes?days=${days}${severity?`&severity=${severity}`:''}${since?`&since=${encodeURIComponent(since)}`:''}${until?`&until=${encodeURIComponent(until)}`:''}&page_size=200`),
+  summary: (days=30,since='',until='') => fetchApi<any>(`/exposure-changes/summary?days=${days}${since?`&since=${encodeURIComponent(since)}`:''}${until?`&until=${encodeURIComponent(until)}`:''}`),
 };
 export const setup = {
   status: () => fetchApi<any>('/setup/status'),
