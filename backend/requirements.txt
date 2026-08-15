@@ -18,7 +18,7 @@ openpyxl==3.1.5
 python-multipart==0.0.9
 dnspython==2.7.0
 prometheus-client==0.21.1
-asyncssh==2.21.1
+asyncssh==2.24.0
 pywinrm==0.5.0
 pysnmp==7.1.22
 python-gvm==27.5.0
