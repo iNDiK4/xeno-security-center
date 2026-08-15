@@ -1,14 +1,65 @@
 # XENO Security Center
 
-Self-hosted платформа Attack Surface Management и Vulnerability Management для собственной локальной инфраструктуры и подтверждённого внешнего контура.
+Self-hosted платформа Attack Surface Management и Vulnerability Management для инвентаризации инфраструктуры, контроля экспозиции и полного цикла устранения уязвимостей.
 
-XENO объединяет inventory активов, изменения поверхности атаки, Nmap/Naabu/httpx/Nuclei/Greenbone/ZAP/Syft/Grype/Trivy, нормализацию находок, CVSS/EPSS/KEV/BDU, remediation, SLA, повторную проверку, уведомления и аудит действий. Это не EDR, SIEM, антивирус, IPS или средство автоматической эксплуатации.
+XENO объединяет обнаружение активов, историю изменений, Nmap/Naabu/httpx/Nuclei/Greenbone/ZAP/Syft/Grype/Trivy, нормализацию доказательств, CVSS/EPSS/KEV/БДУ, приоритизацию, SLA, remediation-проекты, повторную проверку и уведомления. Это не EDR, SIEM, антивирус, IPS или средство автоматической эксплуатации.
+
+## Возможности
+
+- единый inventory: идентичности, интерфейсы, адреса, сервисы, ПО, сертификаты, связи, теги, площадки и зоны;
+- активное и пассивное обнаружение с дедупликацией активов;
+- управляемые scan policies, coverage, artifacts, cancellation и восстановление потерянных заданий;
+- canonical findings с несколькими источниками, evidence, confidence и lifecycle `new → active → fixed → resurfaced`;
+- Risk Priority на основе severity, EPSS, KEV, экспозиции, критичности актива и достоверности;
+- remediation-проекты, владельцы, сроки SLA, исключения риска и revalidation;
+- защищённые Webhook, SMTP и Telegram-уведомления с повторными попытками;
+- HTTPS, server-side sessions, CSRF, RBAC, TOTP MFA, scoped API tokens и hash-chain audit log;
+- разрешённый внешний контур и безопасные SSH credentials с host-key pinning;
+- HTML/CSV-отчёты, системное здоровье, резервное копирование и optional collectors.
+
+## Стек
+
+Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS, TanStack Query и Recharts. Backend: Python 3.12, FastAPI, SQLAlchemy 2 async, PostgreSQL 16, Redis 7, Dramatiq и Alembic. Развёртывание: Docker Compose и Nginx. Greenbone/OpenVAS подключается через GMP Unix socket.
 
 ## Быстрый запуск
 
-1. Скопируйте `.env.example` в `.env` и замените все секреты.
-2. Выпустите TLS-сертификат и положите ключи в `certs/` согласно `nginx.conf`.
-3. Запустите `docker compose config`, затем `docker compose up -d --build`.
-4. Откройте HTTPS-адрес. На чистой БД появится мастер первичной настройки.
+Требуются Linux, Docker Engine и Docker Compose v2.
 
-Подробности: [архитектура](docs/ARCHITECTURE.md), [развёртывание](docs/DEPLOYMENT.md), [безопасность](docs/SECURITY.md), [сканеры](docs/SCANNERS.md), [коллекторы](docs/COLLECTORS.md), [backup/restore](docs/BACKUP_RESTORE.md), [отчёт о реализации](docs/IMPLEMENTATION_REPORT.md).
+```bash
+cp .env.example .env
+# Сгенерируйте уникальные POSTGRES_PASSWORD, JWT_SECRET,
+# CREDENTIAL_ENCRYPTION_KEY и BOOTSTRAP_ADMIN_PASSWORD.
+mkdir -p certs backups
+chmod 700 certs backups
+docker compose config
+docker compose up -d --build
+docker compose exec backend alembic current
+```
+
+В production установите доверенный TLS-сертификат в `certs/`, ограничьте доступ сетевым экраном и откройте HTTPS-адрес XENO. На чистой базе мастер настройки создаёт первоначального администратора и разрешённые локальные сети.
+
+## Проверка
+
+```bash
+docker build -t xeno-backend-test backend
+docker run --rm xeno-backend-test sh -lc \
+  'pip install -q pytest && PYTHONPATH=/app pytest -q'
+
+docker build -t xeno-frontend-test frontend
+docker compose config --quiet
+```
+
+## Документация
+
+- [Архитектура](docs/ARCHITECTURE.md)
+- [Развёртывание](docs/DEPLOYMENT.md)
+- [Модель безопасности](docs/SECURITY.md)
+- [Сканеры и нормализация](docs/SCANNERS.md)
+- [Коллекторы](docs/COLLECTORS.md)
+- [Backup и restore](docs/BACKUP_RESTORE.md)
+- [Аудит продукта](docs/PRODUCT_AUDIT.md)
+- [Отчёт о реализации](docs/IMPLEMENTATION_REPORT.md)
+
+## Ответственное использование
+
+Сканируйте только собственные системы или цели, на аудит которых у вас есть явное разрешение. Внешнее сканирование в XENO выключено по умолчанию и требует добавленного разрешённого scope.

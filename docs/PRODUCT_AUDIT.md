@@ -1,9 +1,29 @@
 # Аудит продукта
 
-Актуально на 2026-08-15. XENO реализует нормализованный asset inventory и topology, attack-surface changes, canonical findings/sources/history, evidence/confidence, risk priority, CVSS/EPSS/KEV/BDU, lifecycle, SLA/comments, remediation projects, доказательную revalidation, multi-engine policies/coverage/artifacts/cancel, Greenbone GMP, RBAC/MFA/sessions/CSRF/API tokens/audit chain, external scope, encrypted credentials, уведомления, onboarding, HTTPS и детальный operational health.
+Актуально на 2026-08-15. Аудит опирается на исходники, линейную историю Alembic, 56 автоматических тестов, production build, runtime health и браузерный проход всех основных маршрутов.
 
-Миграции `20260815_14`–`20260815_16` добавили нормализованный каталог Vulnerability Definition, связи находок с определениями, управляемое согласование исключений риска с истечением срока, безопасный optional Collector transport, теги, static/dynamic asset groups, saved queries и неразрушающий workflow merge/split/archive/restore. Неоднозначные идентичности становятся merge suggestion и не объединяются автоматически. Контрактные fixtures покрывают Nmap XML, Greenbone XML, Nuclei JSONL, ZAP JSON, Trivy JSON, Grype JSON, Naabu JSONL и httpx JSONL. Схема расширяется линейными Alembic revisions; legacy-поля и production-данные не пересоздаются.
+## Доказанно реализовано
 
-Оставшийся инженерный долг, не маскируемый как готовая функция: полная типизация старых frontend API-моделей; переход существующей схемы дат на timezone-aware значения; off-host зашифрованные резервные копии; автоматическая ротация production-секретов и TLS-сертификатов; нагрузочные/SLA-тесты на объёме конкретного заказчика. Локальный restore drill выполнен успешно. PDF исключён из объёма по решению владельца; HTML/CSV отчёты сохранены.
+| Область | Состояние и доказательство |
+|---|---|
+| Asset Inventory | Нормализованные модели identity/observation/interface/address/service/software/certificate и governance API; parser и governance tests. |
+| Findings | Canonical key, несколько sources, evidence/confidence, vulnerability definitions, history, fixed/resurfaced и revalidation tests. |
+| Risk | Раздельные severity, confidence, EPSS/KEV/exposure/business context и итоговый priority; risk approvals с expiry. |
+| Remediation | Projects, owner, due date, SLA, progress и finding assignment; production UI показывает реальную очередь. |
+| Scanning | Multi-engine policies, coverage, artifacts, cancellation, Greenbone GMP и atomic dispatch/recovery; fixtures восьми форматов. |
+| Authentication | Server sessions, Secure/HttpOnly/SameSite cookie, CSRF, RBAC, TOTP MFA, scoped token hashes и login throttling. |
+| Scope и secrets | CIDR policy, confirmed external scope, encrypted credentials, SSH host-key pinning, SSRF-safe webhook и encrypted notification secrets. |
+| Audit и operations | Hash-chain audit integrity, correlation IDs, structured logs, health checks, backup freshness и restore drill. |
+| UI | Единая операторская система; 18 production routes проверены на 1910/1366/1024 px, console errors отсутствуют. |
 
-Позиционирование: self-hosted ASM, VM, Asset Inventory, Exposure Monitoring и Basic Security Event Monitoring. XENO не заявляется как EDR, SIEM, антивирус, IPS или SOAR и не имеет регуляторной сертификации.
+## Не маскируемый инженерный долг
+
+- Доверенный публичный сертификат и DNS зависят от среды развёртывания; локальный экземпляр использует private CA/self-signed TLS.
+- Off-host encrypted backup и централизованная ротация секретов требуют внешнего хранилища/политики владельца.
+- Нагрузочные и SLA-тесты нужно калибровать под фактический размер сети и частоту сканирований.
+- Полная строгая типизация legacy frontend API остаётся отдельной задачей.
+- PDF намеренно не реализуется; HTML/CSV сохраняются.
+
+## Позиционирование
+
+XENO Security Center — self-hosted ASM/VM, Asset Inventory, Exposure Monitoring и Basic Security Event Monitoring. Продукт не заявляет функции EDR, SIEM, антивируса, IPS, SOAR, автоматической эксплуатации или регуляторную сертификацию.

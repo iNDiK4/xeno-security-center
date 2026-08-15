@@ -11,3 +11,7 @@ __pycache__/
 dist/
 output/
 tmp/
+*.tar.gz
+certs/
+*.pem
+*.key
