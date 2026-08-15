@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose a product or integration improvement
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What operator problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the workflow, expected outcome, and security boundaries.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: authorization
+    attributes:
+      label: Responsible-use acknowledgement
+      options:
+        - label: This request is intended for authorized security operations only.
+          required: true
+

@@ -18,7 +18,7 @@
 
 ## Проверки
 
-- backend: 56 pytest-тестов, включая parser fixtures Nmap, Greenbone, Nuclei, ZAP, Trivy, Grype, Naabu и httpx;
+- backend: 57 pytest-тестов, включая parser fixtures Nmap, Greenbone, Nuclei, ZAP, Trivy, Grype, Naabu и httpx;
 - frontend: production Next.js build и TypeScript проходят;
 - production browser QA: 18 маршрутов на 1910, 1366 и 1024 px, без зависания сессии, глобального overflow и ошибок console;
 - production: PostgreSQL/Redis/backend/frontend/worker/scheduler/nginx работают; Greenbone и ZAP доступны; `/api/health` возвращает `ok`;

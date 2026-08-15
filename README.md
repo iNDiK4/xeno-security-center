@@ -1,6 +1,12 @@
 # XENO Security Center
 
+[![Quality](https://github.com/iNDiK4/xeno-security-center/actions/workflows/quality.yml/badge.svg)](https://github.com/iNDiK4/xeno-security-center/actions/workflows/quality.yml)
+[![Website](https://img.shields.io/badge/website-xeno--protect.cc-13b8a6)](https://xeno-protect.cc/)
+[![Self-hosted](https://img.shields.io/badge/deployment-self--hosted-334155)](#быстрый-запуск)
+
 Self-hosted платформа Attack Surface Management и Vulnerability Management для инвентаризации инфраструктуры, контроля экспозиции и полного цикла устранения уязвимостей.
+
+**XENO Security Center** is a self-hosted ASM/VM platform for asset discovery, attack-surface monitoring, vulnerability prioritization and remediation operations.
 
 XENO объединяет обнаружение активов, историю изменений, Nmap/Naabu/httpx/Nuclei/Greenbone/ZAP/Syft/Grype/Trivy, нормализацию доказательств, CVSS/EPSS/KEV/БДУ, приоритизацию, SLA, remediation-проекты, повторную проверку и уведомления. Это не EDR, SIEM, антивирус, IPS или средство автоматической эксплуатации.
 
