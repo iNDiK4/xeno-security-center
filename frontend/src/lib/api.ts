@@ -2,8 +2,15 @@ const API_BASE = '/api';
 
 interface FetchOptions {
   method?: string;
-  body?: any;
+  body?: unknown;
 }
+
+export interface HealthCheck { status: string; age_hours?: number; detail?: string; }
+export interface SystemHealth { status: string; checked_at: string; checks: Record<string, HealthCheck>; }
+export interface RemediationProject { id: string; name: string; description?: string; owner: string; status: string; due_at: string; overdue: boolean; progress: number; findings_fixed: number; findings_total: number; }
+export interface RiskExceptionRecord { id: string; finding_id: string; finding_title?: string; reason: string; status: string; requester: string; reviewer?: string; review_note?: string; expires_at: string; requested_at: string; }
+export interface CollectorRecord { id: string; name: string; version: string; capabilities: string[]; last_seen_at?: string; active: boolean; }
+export interface CollectorEnrollmentResponse { enrollment_token: string; expires_at: string; }
 
 async function fetchApi<T>(path: string, options?: FetchOptions): Promise<T> {
   const csrf = typeof document === 'undefined' ? '' : document.cookie.split('; ').find(v => v.startsWith('xeno_csrf='))?.split('=')[1] || '';
@@ -45,7 +52,7 @@ export const securitySettings = {
   me: auth.me,
   engines: () => fetchApi<any[]>('/system/engines'),
   auditIntegrity: () => fetchApi<any>('/audit/integrity'),
-  systemHealth: () => fetchApi<any>('/system/health'),
+  systemHealth: () => fetchApi<SystemHealth>('/system/health'),
   tokens: () => fetchApi<any[]>('/tokens'),
   createToken: (name:string, scopes:string[]) => fetchApi<any>('/tokens',{method:'POST',body:{name,scopes,expires_days:90}}),
   revokeToken: (id:string) => fetchApi<any>(`/tokens/${id}`,{method:'DELETE'}),
@@ -135,24 +142,24 @@ export const notifications = {
   retry: (id:string) => fetchApi<any>(`/notifications/deliveries/${id}/retry`,{method:'POST'}),
 };
 export const remediation = {
-  projects: () => fetchApi<any[]>('/remediation/projects'),
-  project: (id:string) => fetchApi<any>(`/remediation/projects/${id}`),
-  createProject: (data:any) => fetchApi<any>('/remediation/projects',{method:'POST',body:data}),
-  updateProject: (id:string,data:any) => fetchApi<any>(`/remediation/projects/${id}`,{method:'PATCH',body:data}),
-  addFindings: (id:string,finding_ids:string[]) => fetchApi<any>(`/remediation/projects/${id}/findings`,{method:'POST',body:{finding_ids}}),
+  projects: () => fetchApi<RemediationProject[]>('/remediation/projects'),
+  project: (id:string) => fetchApi<RemediationProject>(`/remediation/projects/${id}`),
+  createProject: (data:unknown) => fetchApi<RemediationProject>('/remediation/projects',{method:'POST',body:data}),
+  updateProject: (id:string,data:unknown) => fetchApi<RemediationProject>(`/remediation/projects/${id}`,{method:'PATCH',body:data}),
+  addFindings: (id:string,finding_ids:string[]) => fetchApi<RemediationProject>(`/remediation/projects/${id}/findings`,{method:'POST',body:{finding_ids}}),
 };
 
 export const riskExceptions = {
-  list: (status='') => fetchApi<any[]>(`/risk-exceptions${status?`?status=${status}`:''}`),
-  create: (data:{finding_id:string;reason:string;expires_at:string}) => fetchApi<any>('/risk-exceptions',{method:'POST',body:data}),
-  review: (id:string,decision:'approved'|'rejected',note:string) => fetchApi<any>(`/risk-exceptions/${id}/review`,{method:'POST',body:{decision,note}}),
-  cancel: (id:string) => fetchApi<any>(`/risk-exceptions/${id}/cancel`,{method:'POST'}),
+  list: (status='') => fetchApi<RiskExceptionRecord[]>(`/risk-exceptions${status?`?status=${status}`:''}`),
+  create: (data:{finding_id:string;reason:string;expires_at:string}) => fetchApi<RiskExceptionRecord>('/risk-exceptions',{method:'POST',body:data}),
+  review: (id:string,decision:'approved'|'rejected',note:string) => fetchApi<RiskExceptionRecord>(`/risk-exceptions/${id}/review`,{method:'POST',body:{decision,note}}),
+  cancel: (id:string) => fetchApi<RiskExceptionRecord>(`/risk-exceptions/${id}/cancel`,{method:'POST'}),
 };
 
 export const collectors = {
-  list: () => fetchApi<any[]>('/collectors'),
-  createEnrollment: (name:string,site_id?:string) => fetchApi<any>('/collectors/enrollments',{method:'POST',body:{name,site_id:site_id||undefined,ttl_minutes:30}}),
-  revoke: (id:string) => fetchApi<any>(`/collectors/${id}/revoke`,{method:'POST'}),
+  list: () => fetchApi<CollectorRecord[]>('/collectors'),
+  createEnrollment: (name:string,site_id?:string) => fetchApi<CollectorEnrollmentResponse>('/collectors/enrollments',{method:'POST',body:{name,site_id:site_id||undefined,ttl_minutes:30}}),
+  revoke: (id:string) => fetchApi<{revoked:boolean}>(`/collectors/${id}/revoke`,{method:'POST'}),
 };
 
 // ── AI ──

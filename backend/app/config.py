@@ -1,8 +1,9 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     DATABASE_URL: str = "postgresql+asyncpg://xeno:xenosecure@localhost:5432/xeno"
     REDIS_URL: str = "redis://localhost:6379/0"
     AI_API_BASE_URL: str = "https://api.openai.com/v1"
@@ -31,9 +32,5 @@ class Settings(BaseSettings):
     ZAP_API_KEY: str = ""
     NOTIFICATION_ALLOW_PRIVATE_WEBHOOKS: bool = False
     NOTIFICATION_MAX_ATTEMPTS: int = 5
-
-    class Config:
-        env_file = ".env"
-
 
 settings = Settings()

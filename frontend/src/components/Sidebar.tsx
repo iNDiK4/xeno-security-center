@@ -83,7 +83,7 @@ export default function Sidebar() {
           </div>
         </div>
         <p className="text-[10px] text-[#4b5563] px-1">
-          XENO Security 1.2<br />защищённый контур управления
+          XENO Security 1.3<br />защищённый контур управления
         </p>
       </div>
     </aside>

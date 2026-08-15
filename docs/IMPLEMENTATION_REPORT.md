@@ -2,19 +2,23 @@
 
 ## Реализовано
 
-Миграции до `20260815_13` добавили безопасность пользователей, audit chain, intelligence, нормализованный inventory, scan policies/coverage/artifacts, notifications, onboarding и remediation projects. Greenbone, Naabu, httpx, Nuclei, ZAP, Syft/Grype и Trivy оркестрированы единым worker pipeline. Finding ingestion выполняет cross-engine dedup, evidence history, resurfacing и risk enrichment. Добавлены HTTPS, CSRF, MFA, RBAC, scoped tokens, login throttling, credentials host-key pinning, notifications с retry/dedup и SSRF protection.
+Линейные миграции до `20260815_15` добавили безопасность пользователей, audit chain, intelligence, нормализованный inventory, scan policies/coverage/artifacts, notifications, onboarding, remediation projects, vulnerability definitions, risk-exception approvals и collectors. Greenbone, Naabu, httpx, Nuclei, ZAP, Syft/Grype и Trivy оркестрированы единым worker pipeline. Finding ingestion выполняет cross-engine dedup, evidence history, resurfacing, связь с определениями уязвимостей и risk enrichment.
 
-Frontend содержит inventory/topology/exposure changes, scan execution coverage, finding workspace/detail, remediation projects и SLA, intelligence, notifications, settings, schedules, monitoring и onboarding. Production Next.js build проходит.
+Контур безопасности включает HTTPS, CSRF, MFA, RBAC, scoped API tokens, login throttling, одноразовые enrollment tokens, хранение только digest долгоживущих collector-токенов, credential encryption, SSH host-key pinning, webhook SSRF protection и hash-chain audit. Collector принимает только ограниченные нормализованные наблюдения в разрешённых CIDR и не предоставляет удалённую командную оболочку.
+
+Frontend содержит inventory/topology/exposure changes, scan execution coverage, finding workspace/detail, remediation/SLA, intelligence, notifications, settings, schedules, monitoring, onboarding, collectors и risk approvals. Версия интерфейса согласована с API `1.3.0`.
 
 ## Проверки
 
-- `python -m compileall backend/app`;
-- production Next.js build/typecheck;
-- pytest в production backend container;
-- последовательный Alembic head и дамп перед каждым deploy;
-- HTTPS/API login, CSRF/RBAC endpoints, setup replay 409, webhook SSRF block;
-- container health и runtime logs.
+- production Next.js build и TypeScript проходят;
+- backend compile/import и pytest: 39 тестов проходят;
+- scanner contract fixtures покрывают восемь форматов;
+- Alembic имеет один head `20260815_15`, миграции 14–15 проверены на клоне pre-migration БД;
+- перед deploy создаются PostgreSQL dumps;
+- полный backup `/opt/xeno-security/backups/manual/xeno-20260814T234035Z.tar` проверен по SHA и успешно восстановлен в изолированную временную БД;
+- production health проверяет PostgreSQL, Redis/queue, scan pipeline, Greenbone socket, artifacts и свежесть backup;
+- HTTPS/API login, CSRF/RBAC, setup replay, risk-acceptance guard, collector bearer auth и webhook SSRF block проверены.
 
-## Известные ограничения
+## Эксплуатационные ограничения
 
-См. `PRODUCT_AUDIT.md`. Отчёты PDF не входят в текущий объём по решению владельца. Для полной коммерческой эксплуатации дополнительно нужны регулярные restore drills, внешний TLS/DNS, ротация секретов, off-host encrypted backup и нагрузочные тесты на объёме конкретного заказчика.
+PDF не входит в объём по решению владельца. Для коммерческой эксплуатации вне локального контура нужны внешний доверенный TLS/DNS, off-host encrypted backup, регламент ротации секретов и нагрузочные тесты на целевом объёме. Подробный честный срез приведён в `PRODUCT_AUDIT.md`.

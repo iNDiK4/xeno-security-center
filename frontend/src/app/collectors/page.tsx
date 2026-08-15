@@ -6,7 +6,7 @@ import {RadioTower,Copy,PowerOff} from 'lucide-react';
 
 export default function CollectorsPage(){
  const qc=useQueryClient();const [name,setName]=useState('');const [token,setToken]=useState('');const [message,setMessage]=useState('');
- const {data=[],isLoading}=useQuery<any[]>({queryKey:['collectors'],queryFn:collectors.list,refetchInterval:30000});
+ const {data=[],isLoading}=useQuery({queryKey:['collectors'],queryFn:collectors.list,refetchInterval:30000});
  const create=async(e:React.FormEvent)=>{e.preventDefault();setMessage('');try{const x=await collectors.createEnrollment(name);setToken(x.enrollment_token);setName('');setMessage('Одноразовый токен действует 30 минут. Он больше не будет показан.')}catch(err:any){setMessage(err.message)}};
  const revoke=async(id:string)=>{await collectors.revoke(id);await qc.invalidateQueries({queryKey:['collectors']})};
  return <div className="space-y-5"><div><p className="text-xs uppercase tracking-widest text-cyan-400">Distributed collection</p><h1 className="text-2xl font-semibold">Коллекторы площадок</h1><p className="mt-1 text-sm text-slate-500">Безопасная регистрация удалённых сенсоров и приём нормализованных наблюдений из сегментов без прямой маршрутизации.</p></div>

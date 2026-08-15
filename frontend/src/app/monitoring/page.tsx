@@ -25,7 +25,7 @@ export default function MonitoringPage() {
     queryFn: () => api.assets.list({ page: 1, limit: 50 }),
     refetchInterval: monitoring ? 30000 : undefined,
   });
-  const {data:health}=useQuery<any>({queryKey:['system-health'],queryFn:securitySettings.systemHealth,refetchInterval:30000});
+  const {data:health}=useQuery({queryKey:['system-health'],queryFn:securitySettings.systemHealth,refetchInterval:30000});
 
   const scans = (scansData?.items || []) as any[];
   const findings = (findingsData?.items || []) as any[];
