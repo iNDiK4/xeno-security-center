@@ -1,6 +1,8 @@
 # Архитектура
 
-Frontend — Next.js 16/React 18/TypeScript/Tailwind/TanStack Query. Backend — FastAPI, SQLAlchemy 2 async, Alembic и PostgreSQL 16. Redis/Dramatiq доставляет задания одному host-network scanner worker; scheduler создаёт задания и обрабатывает очередь уведомлений. Nginx завершает TLS и проксирует frontend/API.
+Frontend — Next.js 16/React 19/TypeScript/Tailwind/TanStack Query. Backend — FastAPI, SQLAlchemy 2 async, Alembic и PostgreSQL 16. Redis/Dramatiq доставляет задания одному host-network scanner worker; scheduler создаёт задания, обрабатывает очередь уведомлений и сроки исключений риска. Nginx завершает TLS и проксирует frontend/API.
+
+Для изолированных сегментов предусмотрен исходящий HTTPS Collector transport: одноразовая регистрация, digest долгоживущего токена, heartbeat, отзыв и ограниченный приём нормализованных активов/сервисов/находок. Коллектор не предоставляет центральному серверу произвольное удалённое выполнение; принятые данные проходят общий asset resolver, enrichment, risk, canonical ingestion и audit pipeline.
 
 Ядро данных — `Asset` с identities, observations, interfaces, addresses, services, software, relationships, Site/Zone и бизнес-контекстом. `Finding` является экземпляром риска на активе; `FindingSource` хранит независимые доказательства движков, canonical key обеспечивает корреляцию, history — жизненный цикл. ScanJob связан с policy, engine runs, coverage и immutable metadata артефактов.
 

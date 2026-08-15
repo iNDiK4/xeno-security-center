@@ -10,15 +10,16 @@ from app.models.user import User, UserSession, ApiToken
 from app.security import digest
 
 PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/setup/status", "/api/setup/initialize"}
+PUBLIC_PREFIXES = ("/api/collector/",)
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
-ADMIN_PREFIXES = ("/api/users", "/api/credentials", "/api/external-scopes", "/api/ai/configure", "/api/intelligence/bdu", "/api/notifications")
+ADMIN_PREFIXES = ("/api/users", "/api/credentials", "/api/external-scopes", "/api/ai/configure", "/api/intelligence/bdu", "/api/notifications", "/api/collectors")
 SELF_SERVICE_PREFIXES = ("/api/auth/logout", "/api/users/me/mfa/", "/api/tokens")
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         path = request.url.path
-        if not path.startswith("/api/") or path in PUBLIC_PATHS:
+        if not path.startswith("/api/") or path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
             return await call_next(request)
         bearer = request.headers.get("authorization", "")
         token_raw = bearer[7:].strip() if bearer.lower().startswith("bearer ") else ""

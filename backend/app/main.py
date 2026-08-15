@@ -8,7 +8,7 @@ from app.middleware.auth import AuthMiddleware
 from app.middleware.request_context import RequestContextMiddleware,configure_logging
 
 from app.database import engine, Base
-from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone, auth, users, intelligence, tokens, audit, exposure_changes, notifications, setup, remediation, risk_exceptions
+from app.routers import scans, findings, assets, dashboard, ai, tools, posture, reports, system, schedules, credentials, security_events, external_scopes, greenbone, auth, users, intelligence, tokens, audit, exposure_changes, notifications, setup, remediation, risk_exceptions, collectors
 from app.security import bootstrap_admin
 
 
@@ -66,6 +66,8 @@ app.include_router(notifications.router)
 app.include_router(setup.router)
 app.include_router(remediation.router)
 app.include_router(risk_exceptions.router)
+app.include_router(collectors.admin_router)
+app.include_router(collectors.agent_router)
 
 
 @app.get("/api/health")

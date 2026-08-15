@@ -20,6 +20,7 @@ import {
   History,
   BellRing,
   ClipboardCheck,
+  RadioTower,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { href: '/findings', label: 'Уязвимости', icon: ShieldAlert },
   { href: '/scans', label: 'Сканирование', icon: Radar },
   { href: '/access', label: 'Доверенный доступ', icon: KeyRound },
+  { href: '/collectors', label: 'Коллекторы площадок', icon: RadioTower },
   { href: '/external', label: 'Внешний контур', icon: Globe2 },
   { href: '/schedules', label: 'Расписания', icon: CalendarClock },
   { href: '/notifications', label: 'Уведомления', icon: BellRing },

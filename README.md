@@ -11,4 +11,4 @@ XENO объединяет inventory активов, изменения пове�
 3. Запустите `docker compose config`, затем `docker compose up -d --build`.
 4. Откройте HTTPS-адрес. На чистой БД появится мастер первичной настройки.
 
-Подробности: [архитектура](docs/ARCHITECTURE.md), [развёртывание](docs/DEPLOYMENT.md), [безопасность](docs/SECURITY.md), [сканеры](docs/SCANNERS.md), [backup/restore](docs/BACKUP_RESTORE.md), [отчёт о реализации](docs/IMPLEMENTATION_REPORT.md).
+Подробности: [архитектура](docs/ARCHITECTURE.md), [развёртывание](docs/DEPLOYMENT.md), [безопасность](docs/SECURITY.md), [сканеры](docs/SCANNERS.md), [коллекторы](docs/COLLECTORS.md), [backup/restore](docs/BACKUP_RESTORE.md), [отчёт о реализации](docs/IMPLEMENTATION_REPORT.md).

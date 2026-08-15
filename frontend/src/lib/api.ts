@@ -149,6 +149,12 @@ export const riskExceptions = {
   cancel: (id:string) => fetchApi<any>(`/risk-exceptions/${id}/cancel`,{method:'POST'}),
 };
 
+export const collectors = {
+  list: () => fetchApi<any[]>('/collectors'),
+  createEnrollment: (name:string,site_id?:string) => fetchApi<any>('/collectors/enrollments',{method:'POST',body:{name,site_id:site_id||undefined,ttl_minutes:30}}),
+  revoke: (id:string) => fetchApi<any>(`/collectors/${id}/revoke`,{method:'POST'}),
+};
+
 // ── AI ──
 export const ai = {
   explain: (findingData: any) => fetchApi<any>('/ai/explain', { method: 'POST', body: findingData }),

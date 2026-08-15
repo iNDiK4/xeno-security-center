@@ -18,3 +18,4 @@ from app.models.system_setting import SystemSetting
 from app.models.remediation_project import RemediationProject, RemediationProjectFinding
 from app.models.vulnerability_definition import VulnerabilityDefinition, FindingVulnerabilityDefinition
 from app.models.risk_exception import RiskExceptionRequest
+from app.models.collector import Collector, CollectorEnrollment
