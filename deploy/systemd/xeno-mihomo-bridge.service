@@ -1,0 +1,14 @@
+[Unit]
+Description=Docker-only bridge to local Mihomo proxy
+After=network-online.target mihomo.service docker.service
+Requires=mihomo.service
+
+[Service]
+ExecStart=/usr/bin/socat TCP4-LISTEN:7891,bind=172.18.0.1,reuseaddr,fork TCP4:127.0.0.1:7890
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
