@@ -58,3 +58,9 @@ input[type=checkbox]{width:.9rem;height:.9rem;accent-color:#38a9e8}
 ::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-track{background:#080b11}::-webkit-scrollbar-thumb{border-radius:8px;background:#252d3a}::-webkit-scrollbar-thumb:hover{background:#354154}
 @media(max-width:700px){main table{min-width:720px}.panel{overflow-x:auto}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Compatibility layer for routes still carrying the former palette utilities. */
+main .bg-\[\#0f172a\],main .bg-\[\#0d1220\],main .bg-\[\#111827\]{background-color:#0d121b!important}
+main .bg-\[\#0b1322\],main .bg-\[\#0b1220\]{background-color:#080c13!important}
+main .border-\[\#1f2937\],main .border-\[\#1e293b\],main .border-\[\#263247\],main .border-\[\#273449\]{border-color:rgba(148,163,184,.1)!important}
+main .rounded-xl,main .rounded-2xl{border-radius:.5rem}
