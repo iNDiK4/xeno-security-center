@@ -2,6 +2,7 @@ import unittest
 import asyncio
 import sys
 from datetime import datetime
+from types import SimpleNamespace
 from app.models.finding import Finding, SeverityEnum
 from app.services.finding_ingestion import canonical_key, priority_for
 from app.services.cve_enrichment import _parse_nvd_datetime, _best_cvss, _apply_epss_record, _apply_kev_record
@@ -15,6 +16,7 @@ from app.scanners.naabu import NaabuScanner
 from app.scanners.httpx_probe import HttpxScanner
 from app.scanners.syft_grype import SyftGrypeScanner
 from app.scanners.base import communicate_cancellable,ScannerCancelled
+from app.routers.system import policies
 
 
 def finding(engine="nuclei", cves=None, title="TLS issue", risk=5.0):
@@ -91,6 +93,38 @@ class ProductCoreTests(unittest.TestCase):
             with self.assertRaises(ScannerCancelled):await communicate_cancellable(process,timeout=60,callback=cancelled,poll_seconds=.05)
             self.assertIsNotNone(process.returncode)
         asyncio.run(scenario())
+
+    def test_system_policies_are_loaded_from_database(self):
+        policy = SimpleNamespace(
+            id="8ad46f63-2430-47fe-8f52-8a07082fa310",
+            slug="deep-audit",
+            name="Deep audit",
+            description="Database-backed policy",
+            scan_type=SimpleNamespace(value="full"),
+            engines=["nmap", "greenbone"],
+            engine_config={"safe_checks": True},
+            timeout_seconds=7200,
+            enabled=True,
+            built_in=False,
+            created_at=datetime(2026, 8, 15),
+            updated_at=datetime(2026, 8, 15),
+        )
+
+        class Result:
+            def scalars(self):
+                return self
+
+            def all(self):
+                return [policy]
+
+        class Database:
+            async def execute(self, _query):
+                return Result()
+
+        rows = asyncio.run(policies(Database()))
+        self.assertEqual(rows[0]["slug"], "deep-audit")
+        self.assertEqual(rows[0]["engines"], ["nmap", "greenbone"])
+        self.assertNotIn("schedule", rows[0])
 
 
 if __name__ == "__main__":

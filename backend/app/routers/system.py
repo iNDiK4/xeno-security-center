@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.asset import Asset
 from app.models.service import NetworkService
-from app.models.scan import ScanJob, ScanStatusEnum
+from app.models.scan import ScanJob, ScanPolicy, ScanStatusEnum
 from app.config import settings
 
 router = APIRouter(prefix="/api/system", tags=["Система"])
@@ -76,10 +76,24 @@ async def services(db: AsyncSession = Depends(get_db)):
     return [{"id": str(s.id), "asset_id": str(a.id), "host": a.hostname or a.ip_address, "ip": a.ip_address, "port": s.port, "protocol": s.protocol, "service": s.service, "product": s.product, "version": s.version, "last_seen": s.last_seen.isoformat()} for s,a in rows]
 
 @router.get("/policies")
-async def policies():
+async def policies(db: AsyncSession = Depends(get_db)):
+    rows = (
+        await db.execute(select(ScanPolicy).order_by(ScanPolicy.name))
+    ).scalars().all()
     return [
-      {"id":"discovery","name":"Обнаружение локальной сети","status":"active","schedule":"Каждые 6 часов","scope":"192.168.3.0/24"},
-      {"id":"exposure","name":"Контроль внешней поверхности","status":"active","schedule":"Ежедневно","scope":"Известные активы"},
-      {"id":"vulnerability","name":"Полная проверка уязвимостей","status":"manual","schedule":"Вручную","scope":"Критичные активы"},
-      {"id":"cis","name":"CIS Benchmark / hardening","status":"requires-agent","schedule":"Не настроено","scope":"Linux и Windows"},
+        {
+            "id": str(policy.id),
+            "slug": policy.slug,
+            "name": policy.name,
+            "description": policy.description,
+            "scan_type": policy.scan_type.value,
+            "engines": policy.engines or [],
+            "engine_config": policy.engine_config or {},
+            "timeout_seconds": policy.timeout_seconds,
+            "enabled": policy.enabled,
+            "built_in": policy.built_in,
+            "created_at": policy.created_at,
+            "updated_at": policy.updated_at,
+        }
+        for policy in rows
     ]
